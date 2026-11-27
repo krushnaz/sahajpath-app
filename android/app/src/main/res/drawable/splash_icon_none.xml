@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ system splash can only show an icon on a flat colour. We show nothing (white)
+     for that brief moment, so the first thing the user sees is the full splash design drawn by
+     the app rather than an icon-only version that then jumps. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@android:color/transparent" />
+</shape>
