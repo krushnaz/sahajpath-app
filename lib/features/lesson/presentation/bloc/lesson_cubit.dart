@@ -5,12 +5,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
+import 'package:sahajpath_app/features/ai_tutor/domain/live_tutor.dart';
+import 'package:sahajpath_app/features/lesson/data/repositories/lesson_resume_store.dart';
 import 'package:sahajpath_app/features/lesson/domain/entities/doubt.dart';
 import 'package:sahajpath_app/features/lesson/domain/entities/lesson.dart';
 import 'package:sahajpath_app/features/lesson/domain/repositories/lesson_repositories.dart';
 
 /// What is shown over the lesson content.
-enum LessonPanel { none, ask, answer, quickCheck, dailyLimit }
+/// `live`: the live voice tutor (OpenAI Realtime + Simli avatar) is open for a doubt.
+enum LessonPanel { none, ask, answer, quickCheck, dailyLimit, live }
 
 enum LessonTab { transcript, notes, upNext }
 
@@ -212,7 +215,21 @@ class LessonCubit extends Cubit<LessonState> {
     required this._doubts,
     this.tick = const Duration(seconds: 1),
     this._activity,
+    this.liveTutor = false,
+    this._resume,
   }) : super(const LessonState());
+
+  /// Where the child stopped last time (null: not remembered, e.g. demo/tests).
+  final LessonResumeStore? _resume;
+
+  /// Last position written to [_resume], to save at most every few seconds while playing.
+  Duration _savedAt = Duration.zero;
+
+  /// Positions this close to the start or the end are not worth resuming.
+  static const _resumeMargin = Duration(seconds: 5);
+
+  /// Voice doubts open the live tutor (real backend) instead of the scripted ask sheet.
+  final bool liveTutor;
 
   /// Records watch time when the player completes or closes (null: not recorded).
   final ActivityRepository? _activity;
@@ -255,10 +272,9 @@ class LessonCubit extends Cubit<LessonState> {
           status: LoadStatus.success,
           lesson: lesson,
           limits: limits,
-          // Real videos start at 0 until resume points are stored (FLW-05).
-          position: lesson.video == null && lesson.duration > resumeAt
-              ? resumeAt
-              : Duration.zero,
+          // Continue where this child stopped last time (FLW-05); demo lessons without a video
+          // keep their designed starting point.
+          position: _startPosition(lesson),
           studied: limits.studiedToday,
           nextBreakAt: limits.breakEvery,
           voiceLeft: limits.liveVoiceRemaining,
@@ -272,6 +288,32 @@ class LessonCubit extends Cubit<LessonState> {
         emit(LessonState(status: LoadStatus.failure, failure: failure));
       }
     }
+  }
+
+  Duration _startPosition(Lesson lesson) {
+    final saved = _resume?.positionOf(lessonId);
+    if (saved != null &&
+        saved > _resumeMargin &&
+        saved < lesson.duration - _resumeMargin) {
+      _savedAt = saved;
+      return saved;
+    }
+    return lesson.video == null && lesson.duration > resumeAt
+        ? resumeAt
+        : Duration.zero;
+  }
+
+  /// Remembers the current position (on pause, leaving, and every ~5 s of playback).
+  void _saveResume({bool force = false}) {
+    final resume = _resume;
+    final lesson = state.lesson;
+    if (resume == null || lesson == null || state.completed) return;
+    final position = state.position;
+    if (!force && (position - _savedAt).abs() < const Duration(seconds: 5)) {
+      return;
+    }
+    _savedAt = position;
+    unawaited(resume.save(lessonId, position).catchError((Object _) {}));
   }
 
   // ── Playback ──────────────────────────────────────────────────────────────
@@ -289,6 +331,7 @@ class LessonCubit extends Cubit<LessonState> {
   void pause() {
     _clock?.cancel();
     if (state.playing) emit(state.copyWith(playing: false));
+    _saveResume(force: true);
   }
 
   void togglePlay() => state.playing ? pause() : play();
@@ -344,6 +387,7 @@ class LessonCubit extends Cubit<LessonState> {
   void _advance(Duration position, Duration studied) {
     final lesson = state.lesson!;
     emit(state.copyWith(position: position, studied: studied));
+    _saveResume();
 
     if (position >= lesson.duration) {
       _complete();
@@ -371,6 +415,8 @@ class LessonCubit extends Cubit<LessonState> {
   void _complete() {
     pause();
     emit(state.copyWith(completed: true, playing: false));
+    // Finished: the next time this lesson opens it starts from the beginning.
+    unawaited(_resume?.clear(lessonId).catchError((Object _) {}));
     _recordWatchTime();
   }
 
@@ -401,6 +447,10 @@ class LessonCubit extends Cubit<LessonState> {
     pause();
     if (mode == DoubtInputMode.voice && state.voiceLeft <= Duration.zero) {
       emit(state.copyWith(panel: LessonPanel.dailyLimit, fullscreen: false));
+      return;
+    }
+    if (liveTutor && mode == DoubtInputMode.voice) {
+      emit(state.copyWith(panel: LessonPanel.live, fullscreen: false));
       return;
     }
     emit(
@@ -501,6 +551,39 @@ class LessonCubit extends Cubit<LessonState> {
       );
     }
   }
+
+  // ── Live tutor ────────────────────────────────────────────────────────────
+
+  /// The live conversation ended. The server's count of voice time left wins over ours.
+  void finishLive(LiveTutorOutcome outcome) {
+    if (state.panel != LessonPanel.live) return;
+    final left = outcome.voiceLeftToday ?? state.voiceLeft - outcome.voiceUsed;
+    emit(
+      state.copyWith(
+        panel: LessonPanel.none,
+        voiceLeft: left < Duration.zero ? Duration.zero : left,
+        doubtsAsked: state.doubtsAsked + outcome.doubtsAsked,
+      ),
+    );
+    if (outcome.resume) play();
+  }
+
+  /// Back pressed during a live conversation. Closing the sheet ends it on the server.
+  void closeLive() {
+    if (state.panel == LessonPanel.live) {
+      emit(state.copyWith(panel: LessonPanel.none));
+    }
+  }
+
+  /// Live voice failed (no mic, no connection): offer the typed doubt sheet instead.
+  void typeInsteadOfLive([String? draft]) => emit(
+    state.copyWith(
+      panel: LessonPanel.ask,
+      askMode: DoubtInputMode.typed,
+      listening: false,
+      draft: draft ?? '',
+    ),
+  );
 
   /// "Got it! Resume video".
   void resumeAfterAnswer() {
@@ -611,6 +694,7 @@ class LessonCubit extends Cubit<LessonState> {
 
   @override
   Future<void> close() {
+    _saveResume(force: true);
     _clock?.cancel();
     _breakClock?.cancel();
     _recordWatchTime();

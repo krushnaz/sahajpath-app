@@ -123,12 +123,15 @@ void main() {
       tester,
     ) async {
       await _phone(tester);
-      final setup = ChildSetupCubit(
-        createStudent: CreateStudent(MockStudentRepository()),
-        savePreferences: SaveLearningPreferences(
-          MockChildPreferencesRepository(),
-        ),
-      )..setName('Riya');
+      final setup =
+          ChildSetupCubit(
+              createStudent: CreateStudent(MockStudentRepository()),
+              savePreferences: SaveLearningPreferences(
+                MockChildPreferencesRepository(),
+              ),
+            )
+            ..setName('Riya')
+            ..setGender(Gender.female);
       final options = SetupOptionsCubit(_FixedOptions());
       await options.load();
       await tester.pumpWidget(

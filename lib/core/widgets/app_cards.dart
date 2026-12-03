@@ -233,11 +233,16 @@ class VideoThumbnail extends StatelessWidget {
     super.key,
     required this.image,
     required this.duration,
+    this.imageUrl,
     this.width = 96,
     this.height = 56,
   });
 
+  /// Default artwork (asset), shown when there is no [imageUrl] or while it loads/fails.
   final String image;
+
+  /// Uploaded thumbnail (network).
+  final String? imageUrl;
   final String duration;
   final double width;
   final double height;
@@ -253,6 +258,21 @@ class VideoThumbnail extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Image.asset(image, fit: BoxFit.cover, excludeFromSemantics: true),
+            if (imageUrl != null)
+              Image.network(
+                imageUrl!,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                // Fades in over the default artwork; a broken link keeps the artwork.
+                frameBuilder: (context, child, frame, sync) => sync
+                    ? child
+                    : AnimatedOpacity(
+                        opacity: frame == null ? 0 : 1,
+                        duration: const Duration(milliseconds: 200),
+                        child: child,
+                      ),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
             if (duration.isNotEmpty)
               Positioned(
                 right: 4,

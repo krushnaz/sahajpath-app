@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sahajpath_app/core/config/app_config.dart';
 import 'package:sahajpath_app/core/network/api_client.dart';
 import 'package:sahajpath_app/core/storage/secure_store.dart';
+import 'package:sahajpath_app/features/ai_tutor/ai_tutor_injection.dart';
 import 'package:sahajpath_app/features/authentication/authentication_injection.dart';
 import 'package:sahajpath_app/features/authentication/data/repositories/auth_repository_impl.dart';
 import 'package:sahajpath_app/features/authentication/presentation/bloc/session_cubit.dart';
@@ -96,6 +97,7 @@ Future<void> configureDependencies({
   registerStudentHomeFeature(sl, useMock: useMockData);
   registerLearnFeature(sl, useMock: useMockData);
   registerLessonFeature(sl, useMock: useMockData);
+  if (!useMockData) registerAiTutorFeature(sl);
   registerTutorChatFeature(sl);
   registerPracticeFeature(sl, useMock: useMockData);
   registerProgressFeature(sl, useMock: useMockData);

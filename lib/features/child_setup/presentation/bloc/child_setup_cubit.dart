@@ -16,6 +16,7 @@ class ChildSetupState extends Equatable {
     this.consentAccepted = false,
     this.step = SetupStep.name,
     this.name = '',
+    this.gender,
     this.grade,
     this.board,
     this.medium = 'en',
@@ -34,6 +35,9 @@ class ChildSetupState extends Equatable {
   final bool consentAccepted;
   final SetupStep step;
   final String name;
+
+  /// Boy, girl or prefer not to say ([Gender.other]); picks the default avatar.
+  final Gender? gender;
   final int? grade;
 
   /// Board code: CBSE, ICSE, STATE, OTHER.
@@ -60,7 +64,7 @@ class ChildSetupState extends Equatable {
 
   /// Whether the current step has what it needs to continue.
   bool get canContinue => switch (step) {
-    SetupStep.name => trimmedName.isNotEmpty,
+    SetupStep.name => trimmedName.isNotEmpty && gender != null,
     SetupStep.grade => grade != null,
     SetupStep.board => board != null,
     SetupStep.interests => interests.length >= minInterests,
@@ -72,6 +76,7 @@ class ChildSetupState extends Equatable {
     bool? consentAccepted,
     SetupStep? step,
     String? name,
+    Gender? gender,
     int? grade,
     bool clearGrade = false,
     String? board,
@@ -90,6 +95,7 @@ class ChildSetupState extends Equatable {
     consentAccepted: consentAccepted ?? this.consentAccepted,
     step: step ?? this.step,
     name: name ?? this.name,
+    gender: gender ?? this.gender,
     grade: clearGrade ? null : (grade ?? this.grade),
     board: board ?? this.board,
     medium: medium ?? this.medium,
@@ -110,6 +116,7 @@ class ChildSetupState extends Equatable {
     consentAccepted,
     step,
     name,
+    gender,
     grade,
     board,
     medium,
@@ -143,6 +150,7 @@ class ChildSetupCubit extends Cubit<ChildSetupState> {
       emit(state.copyWith(consentAccepted: accepted));
 
   void setName(String value) => emit(state.copyWith(name: value));
+  void setGender(Gender gender) => emit(state.copyWith(gender: gender));
   void setGrade(int grade) => emit(state.copyWith(grade: grade));
 
   /// Changing the board clears the class and subject feelings: each board offers its own
@@ -222,6 +230,7 @@ class ChildSetupCubit extends Cubit<ChildSetupState> {
           grade: state.grade!,
           language: state.medium,
           interests: state.interests.toList()..sort(),
+          gender: state.gender,
         ),
         consentVersion: AppConfig.consentVersion,
       );

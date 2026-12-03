@@ -76,10 +76,11 @@ class SetupDonePage extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           PrimaryButton(
-            label: ChildSetupStrings.meetTutor,
+            label: ChildSetupStrings.startWarmup,
             onPressed: () {
               context.read<ActiveStudentCubit>().select(student);
-              context.go(Routes.tutorHello);
+              // Straight to the quick warm-up (the "Meet your AI tutor" intro was dropped).
+              context.go(Routes.warmupIntro);
             },
           ),
           Gap.xs,

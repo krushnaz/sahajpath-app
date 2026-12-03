@@ -5,6 +5,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/student_profile/presentation/bloc/active_student_cubit.dart';
 import 'package:sahajpath_app/features/authentication/presentation/widgets/account_actions.dart';
 import 'package:sahajpath_app/features/student_account/domain/entities/account_entities.dart';
 import 'package:sahajpath_app/features/student_account/presentation/bloc/account_cubits.dart';
@@ -70,186 +71,214 @@ class _ProfileBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final cubit = context.read<AccountProfileCubit>();
     final topInset = MediaQuery.paddingOf(context).top;
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-      child: Stack(
-        children: [
-          Container(
-            height: topInset + 268,
-            decoration: const BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.vertical(
-                bottom: Radius.circular(AppRadius.sheet),
-              ),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.page,
-              topInset + AppSpacing.xs,
-              AppSpacing.page,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
+            child: Stack(
               children: [
-                Row(
-                  children: [
-                    const AppBackButton(),
-                    const Spacer(),
-                    CircleIconButton(
-                      key: const ValueKey('my-profile-edit'),
-                      icon: Icons.edit_outlined,
-                      tooltip: StudentAccountStrings.edit,
-                      onPressed: () => _edit(context),
+                Container(
+                  height: topInset + 268,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.vertical(
+                      bottom: Radius.circular(AppRadius.sheet),
                     ),
-                  ],
-                ),
-                Transform.translate(
-                  offset: const Offset(0, -18),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: ChildAvatar(
-                          studentId: cubit.studentId,
-                          name: profile.fullName,
-                          size: 72,
-                        ),
-                      ),
-                      Gap.xs,
-                      Text(
-                        profile.fullName,
-                        style: AppText.headline,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        profile.classLine,
-                        style: AppText.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
                   ),
                 ),
-                IntrinsicHeight(
-                  child: Row(
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.page,
+                    topInset + AppSpacing.xs,
+                    AppSpacing.page,
+                    0,
+                  ),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: StatTile(
-                          icon: Icons.bolt_rounded,
-                          iconColor: AppColors.warning,
-                          value: StudentAccountStrings.days(profile.streakDays),
-                          label: StudentAccountStrings.streak,
+                      // Space for the pinned back / edit row drawn above the scroll view.
+                      const SizedBox(height: 44),
+                      Transform.translate(
+                        offset: const Offset(0, -18),
+                        child: Column(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: ChildAvatar(
+                                studentId: cubit.studentId,
+                                name: profile.fullName,
+                                gender: context
+                                    .read<ActiveStudentCubit>()
+                                    .state
+                                    ?.gender,
+                                size: 72,
+                              ),
+                            ),
+                            Gap.xs,
+                            Text(
+                              profile.fullName,
+                              style: AppText.headline,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              profile.classLine,
+                              style: AppText.bodySmall,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
                         ),
                       ),
-                      Gap.xs,
-                      Expanded(
-                        child: StatTile(
-                          icon: Icons.watch_later_rounded,
-                          value: StudentAccountStrings.hours(
-                            profile.hoursThisMonth,
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: StatTile(
+                                icon: Icons.bolt_rounded,
+                                iconColor: AppColors.warning,
+                                value: StudentAccountStrings.days(
+                                  profile.streakDays,
+                                ),
+                                label: StudentAccountStrings.streak,
+                              ),
+                            ),
+                            Gap.xs,
+                            Expanded(
+                              child: StatTile(
+                                icon: Icons.watch_later_rounded,
+                                value: StudentAccountStrings.hours(
+                                  profile.hoursThisMonth,
+                                ),
+                                label: StudentAccountStrings.thisMonth,
+                              ),
+                            ),
+                            Gap.xs,
+                            Expanded(
+                              child: StatTile(
+                                icon: Icons.workspace_premium_rounded,
+                                iconColor: AppColors.success,
+                                value: '${profile.mastered}',
+                                label: StudentAccountStrings.mastered,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Gap.xl,
+                      SectionHeader(
+                        title: StudentAccountStrings.achievements,
+                        actionLabel: StudentAccountStrings.seeAll,
+                        onAction: () => context.push(Routes.achievements),
+                      ),
+                      Gap.sm,
+                      BadgeGrid(
+                        badges: profile.badges,
+                        onTap: (_) => context.push(Routes.achievements),
+                      ),
+                      Gap.lg,
+                      SectionHeader(
+                        title: StudentAccountStrings.myInterests,
+                        actionLabel: StudentAccountStrings.edit,
+                        onAction: () async {
+                          await context.push(Routes.myInterests);
+                          if (context.mounted) cubit.load();
+                        },
+                      ),
+                      Gap.sm,
+                      Wrap(
+                        spacing: AppSpacing.xs,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          for (final i in profile.interests)
+                            SelectChip(
+                              label: i.label,
+                              emoji: i.emoji,
+                              selected: true,
+                              dense: true,
+                              onTap: () => context.push(Routes.myInterests),
+                            ),
+                        ],
+                      ),
+                      Gap.md,
+                      SettingsGroup(
+                        children: [
+                          SettingsRow(
+                            icon: Icons.translate_rounded,
+                            title: StudentAccountStrings.tutorLanguage,
+                            value: profile.tutorLanguage,
+                            onTap: () => _edit(context),
                           ),
-                          label: StudentAccountStrings.thisMonth,
-                        ),
-                      ),
-                      Gap.xs,
-                      Expanded(
-                        child: StatTile(
-                          icon: Icons.workspace_premium_rounded,
-                          iconColor: AppColors.success,
-                          value: '${profile.mastered}',
-                          label: StudentAccountStrings.mastered,
-                        ),
+                          SettingsRow(
+                            icon: Icons.timer_outlined,
+                            title: StudentAccountStrings.dailyGoal,
+                            value: profile.dailyGoal,
+                            onTap: () => _notReady(context),
+                          ),
+                          SettingsRow(
+                            icon: Icons.record_voice_over_outlined,
+                            title: StudentAccountStrings.tutorVoice,
+                            subtitle: StudentAccountStrings.tutorVoiceSub,
+                            trailing: Switch(
+                              value: profile.tutorVoice,
+                              onChanged: cubit.setTutorVoice,
+                            ),
+                          ),
+                          SettingsRow(
+                            icon: Icons.switch_account_outlined,
+                            title: StudentAccountStrings.switchProfile,
+                            subtitle: StudentAccountStrings.switchProfileSub(
+                              profile.otherChildren,
+                            ),
+                            onTap: () =>
+                                _switchProfile(context, parentArea: false),
+                          ),
+                          SettingsRow(
+                            icon: Icons.lock_outline_rounded,
+                            title: StudentAccountStrings.parentArea,
+                            subtitle: StudentAccountStrings.parentAreaSub,
+                            onTap: () =>
+                                _switchProfile(context, parentArea: true),
+                          ),
+                          SettingsRow(
+                            icon: Icons.logout_rounded,
+                            title: AccountActions.logOut,
+                            titleColor: AppColors.danger,
+                            onTap: () => AccountActions.confirmSignOut(context),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ),
-                Gap.xl,
-                SectionHeader(
-                  title: StudentAccountStrings.achievements,
-                  actionLabel: StudentAccountStrings.seeAll,
-                  onAction: () => context.push(Routes.achievements),
-                ),
-                Gap.sm,
-                BadgeGrid(
-                  badges: profile.badges,
-                  onTap: (_) => context.push(Routes.achievements),
-                ),
-                Gap.lg,
-                SectionHeader(
-                  title: StudentAccountStrings.myInterests,
-                  actionLabel: StudentAccountStrings.edit,
-                  onAction: () async {
-                    await context.push(Routes.myInterests);
-                    if (context.mounted) cubit.load();
-                  },
-                ),
-                Gap.sm,
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    for (final i in profile.interests)
-                      SelectChip(
-                        label: i.label,
-                        emoji: i.emoji,
-                        selected: true,
-                        dense: true,
-                        onTap: () => context.push(Routes.myInterests),
-                      ),
-                  ],
-                ),
-                Gap.md,
-                SettingsGroup(
-                  children: [
-                    SettingsRow(
-                      icon: Icons.translate_rounded,
-                      title: StudentAccountStrings.tutorLanguage,
-                      value: profile.tutorLanguage,
-                      onTap: () => _edit(context),
-                    ),
-                    SettingsRow(
-                      icon: Icons.timer_outlined,
-                      title: StudentAccountStrings.dailyGoal,
-                      value: profile.dailyGoal,
-                      onTap: () => _notReady(context),
-                    ),
-                    SettingsRow(
-                      icon: Icons.record_voice_over_outlined,
-                      title: StudentAccountStrings.tutorVoice,
-                      subtitle: StudentAccountStrings.tutorVoiceSub,
-                      trailing: Switch(
-                        value: profile.tutorVoice,
-                        onChanged: cubit.setTutorVoice,
-                      ),
-                    ),
-                    SettingsRow(
-                      icon: Icons.switch_account_outlined,
-                      title: StudentAccountStrings.switchProfile,
-                      subtitle: StudentAccountStrings.switchProfileSub(
-                        profile.otherChildren,
-                      ),
-                      onTap: () => _switchProfile(context, parentArea: false),
-                    ),
-                    SettingsRow(
-                      icon: Icons.lock_outline_rounded,
-                      title: StudentAccountStrings.parentArea,
-                      subtitle: StudentAccountStrings.parentAreaSub,
-                      onTap: () => _switchProfile(context, parentArea: true),
-                    ),
-                  ],
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        // Pinned: stays at the top while the profile scrolls.
+        Positioned(
+          left: AppSpacing.page,
+          right: AppSpacing.page,
+          top: topInset + AppSpacing.xs,
+          child: Row(
+            children: [
+              const AppBackButton(),
+              const Spacer(),
+              CircleIconButton(
+                key: const ValueKey('my-profile-edit'),
+                icon: Icons.edit_outlined,
+                tooltip: StudentAccountStrings.edit,
+                onPressed: () => _edit(context),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

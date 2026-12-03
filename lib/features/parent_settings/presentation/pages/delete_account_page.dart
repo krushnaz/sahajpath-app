@@ -43,69 +43,79 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
         final cubit = context.read<DeleteAccountCubit>();
         return Scaffold(
           backgroundColor: AppColors.surface,
-          body: Column(
+          // The back button is pinned above the scrolling hero and form.
+          body: Stack(
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _Header(height: height * 0.24),
-                      Transform.translate(
-                        offset: const Offset(0, -AppRadius.sheet),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.vertical(
-                              top: Radius.circular(AppRadius.sheet),
+              Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _Header(height: height * 0.24),
+                          Transform.translate(
+                            offset: const Offset(0, -AppRadius.sheet),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(AppRadius.sheet),
+                                ),
+                              ),
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.page,
+                                AppSpacing.xl,
+                                AppSpacing.page,
+                                0,
+                              ),
+                              child: _Body(
+                                state: state,
+                                controller: _controller,
+                                onChanged: cubit.setConfirmText,
+                              ),
                             ),
                           ),
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.page,
-                            AppSpacing.xl,
-                            AppSpacing.page,
-                            0,
-                          ),
-                          child: _Body(
-                            state: state,
-                            controller: _controller,
-                            onChanged: cubit.setConfirmText,
-                          ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  SafeArea(
+                    top: false,
+                    minimum: const EdgeInsets.only(bottom: AppSpacing.xs),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.page,
+                        AppSpacing.xs,
+                        AppSpacing.page,
+                        0,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PrimaryButton(
+                            label: ParentSettingsStrings.deleteEverything,
+                            trailingArrow: false,
+                            color: AppColors.danger,
+                            loading: state.busy,
+                            onPressed: state.canDelete ? cubit.delete : null,
+                          ),
+                          LinkButton(
+                            label: ParentSettingsStrings.downloadFirst,
+                            icon: Icons.download_rounded,
+                            style: AppText.label,
+                            onPressed: () => showComingNext(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              SafeArea(
-                top: false,
-                minimum: const EdgeInsets.only(bottom: AppSpacing.xs),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.page,
-                    AppSpacing.xs,
-                    AppSpacing.page,
-                    0,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      PrimaryButton(
-                        label: ParentSettingsStrings.deleteEverything,
-                        trailingArrow: false,
-                        color: AppColors.danger,
-                        loading: state.busy,
-                        onPressed: state.canDelete ? cubit.delete : null,
-                      ),
-                      LinkButton(
-                        label: ParentSettingsStrings.downloadFirst,
-                        icon: Icons.download_rounded,
-                        style: AppText.label,
-                        onPressed: () => showComingNext(context),
-                      ),
-                    ],
-                  ),
-                ),
+              Positioned(
+                left: AppSpacing.page,
+                top: MediaQuery.paddingOf(context).top + AppSpacing.xs,
+                child: const AppBackButton(),
               ),
             ],
           ),
@@ -129,11 +139,6 @@ class _Header extends StatelessWidget {
       padding: EdgeInsets.only(top: top),
       child: Stack(
         children: [
-          const Positioned(
-            left: AppSpacing.page,
-            top: AppSpacing.xs,
-            child: AppBackButton(),
-          ),
           Align(
             alignment: const Alignment(0, -0.1),
             child: Container(

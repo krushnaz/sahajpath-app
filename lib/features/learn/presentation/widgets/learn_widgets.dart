@@ -84,6 +84,7 @@ class LessonTile extends StatelessWidget {
             children: [
               VideoThumbnail(
                 image: AppAssets.lessonReflection,
+                imageUrl: lesson.thumbnailUrl,
                 duration: lesson.duration,
               ),
               if (current && lesson.watchedFraction > 0)

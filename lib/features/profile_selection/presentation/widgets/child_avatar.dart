@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:sahajpath_app/core/constants/app_assets.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
-import 'package:sahajpath_app/features/student_profile/data/repositories/mock_student_repository.dart';
 import 'package:sahajpath_app/features/student_profile/domain/entities/student.dart';
+import 'package:sahajpath_app/features/student_profile/presentation/student_avatar.dart';
 
-/// A child's avatar. Demo children have artwork; anyone else gets initials on a tint.
+/// A child's avatar: gender-based artwork ([defaultAvatarAsset]); otherwise initials on a tint.
 /// Real avatars arrive when the profile API returns an image URL.
 class ChildAvatar extends StatelessWidget {
   const ChildAvatar({super.key, required this.student, this.size = 56});
@@ -13,11 +12,8 @@ class ChildAvatar extends StatelessWidget {
   final Student student;
   final double size;
 
-  static String? assetFor(Student student) {
-    if (student.id == DemoStudents.aarav.id) return AppAssets.avatarAarav;
-    if (student.id == DemoStudents.anya.id) return AppAssets.avatarAnya;
-    return null;
-  }
+  static String? assetFor(Student student) =>
+      defaultAvatarAsset(studentId: student.id, gender: student.gender);
 
   static const _tints = [
     AppColors.headerMint,

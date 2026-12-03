@@ -27,10 +27,7 @@ class ParentHomePage extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: LoadStateView<ParentHomeCubit, ParentHomeData>(
         skeleton: SkeletonLayout.dashboard,
-        builder: (context, data) => RefreshIndicator(
-          onRefresh: context.read<ParentHomeCubit>().load,
-          child: _HomeBody(data: data),
-        ),
+        builder: (context, data) => _HomeBody(data: data),
       ),
     );
   }
@@ -46,150 +43,172 @@ class _HomeBody extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     final selected = data.selected;
     final summary = data.summary;
-    return SingleChildScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-      child: Stack(
-        children: [
-          Container(
-            height: topInset + 186,
-            decoration: const BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.vertical(
-                bottom: Radius.circular(AppRadius.sheet),
+    // The greeting bar is pinned; the tinted band continues under it and scrolls with the content.
+    final header = ColoredBox(
+      color: AppColors.primarySoft,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          topInset + AppSpacing.sm,
+          AppSpacing.page,
+          AppSpacing.sm,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ParentDashboardStrings.dateLong(data.today),
+                    style: AppText.caption.copyWith(
+                      fontSize: 13,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      ParentDashboardStrings.namaste(data.parentName),
+                      style: AppText.headline,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            CircleIconButton(
+              icon: Icons.switch_account_rounded,
+              tooltip: ParentDashboardStrings.switchToChild,
+              onPressed: () => context.go(Routes.profiles),
+            ),
+            Gap.xs,
+            _BellButton(onPressed: () => context.go(Routes.parentAlerts)),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      children: [
+        header,
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: context.read<ParentHomeCubit>().load,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              child: Stack(
+                children: [
+                  Container(
+                    height: 114,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primarySoft,
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(AppRadius.sheet),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.page,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (selected == null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 60),
+                            child: EmptyView(
+                              icon: Icons.child_care_rounded,
+                              title: ParentDashboardStrings.noChildren,
+                              body: ParentDashboardStrings.noChildrenBody,
+                              action: PrimaryButton(
+                                label: ParentDashboardStrings.addChild,
+                                expand: false,
+                                onPressed: () => context.push(Routes.consent),
+                              ),
+                            ),
+                          )
+                        else ...[
+                          _ChildSwitcher(
+                            children: data.children,
+                            selectedId: selected.id,
+                            onSelect: context
+                                .read<ParentHomeCubit>()
+                                .selectChild,
+                          ),
+                          Gap.md,
+                          if (summary != null) ...[
+                            _TodayCard(
+                              child: selected,
+                              summary: summary,
+                              onTap: () => context.push(
+                                ParentHomePage.reportLink(
+                                  data.today,
+                                  selected.id,
+                                ),
+                              ),
+                            ),
+                            if (summary.alert case final alert?) ...[
+                              Gap.md,
+                              Callout(
+                                color: AppColors.dangerTint,
+                                onTap: () => context.go(Routes.parentAlerts),
+                                child: Row(
+                                  children: [
+                                    const ToneIcon(
+                                      icon: Icons.warning_rounded,
+                                      color: AppColors.danger,
+                                      background: Colors.white,
+                                      size: 48,
+                                    ),
+                                    Gap.sm,
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            alert.title,
+                                            style: AppText.labelSmall.copyWith(
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            alert.body,
+                                            style: AppText.caption.copyWith(
+                                              fontSize: 13,
+                                              color: AppColors.textMuted,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.arrow_forward_rounded,
+                                      color: AppColors.inkSoft,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            DashboardSections(
+                              childName: selected.name,
+                              summary: summary,
+                              today: data.today,
+                              onAlertTap: () => context.go(Routes.parentAlerts),
+                            ),
+                          ],
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.page,
-              topInset + AppSpacing.sm,
-              AppSpacing.page,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            ParentDashboardStrings.dateLong(data.today),
-                            style: AppText.caption.copyWith(
-                              fontSize: 13,
-                              color: AppColors.textMuted,
-                            ),
-                          ),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              ParentDashboardStrings.namaste(data.parentName),
-                              style: AppText.headline,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    CircleIconButton(
-                      icon: Icons.switch_account_rounded,
-                      tooltip: ParentDashboardStrings.switchToChild,
-                      onPressed: () => context.go(Routes.profiles),
-                    ),
-                    Gap.xs,
-                    _BellButton(
-                      onPressed: () => context.go(Routes.parentAlerts),
-                    ),
-                  ],
-                ),
-                Gap.sm,
-                if (selected == null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 60),
-                    child: EmptyView(
-                      icon: Icons.child_care_rounded,
-                      title: ParentDashboardStrings.noChildren,
-                      body: ParentDashboardStrings.noChildrenBody,
-                      action: PrimaryButton(
-                        label: ParentDashboardStrings.addChild,
-                        expand: false,
-                        onPressed: () => context.push(Routes.consent),
-                      ),
-                    ),
-                  )
-                else ...[
-                  _ChildSwitcher(
-                    children: data.children,
-                    selectedId: selected.id,
-                    onSelect: context.read<ParentHomeCubit>().selectChild,
-                  ),
-                  Gap.md,
-                  if (summary != null) ...[
-                    _TodayCard(
-                      child: selected,
-                      summary: summary,
-                      onTap: () => context.push(
-                        ParentHomePage.reportLink(data.today, selected.id),
-                      ),
-                    ),
-                    if (summary.alert case final alert?) ...[
-                      Gap.md,
-                      Callout(
-                        color: AppColors.dangerTint,
-                        onTap: () => context.go(Routes.parentAlerts),
-                        child: Row(
-                          children: [
-                            const ToneIcon(
-                              icon: Icons.warning_rounded,
-                              color: AppColors.danger,
-                              background: Colors.white,
-                              size: 48,
-                            ),
-                            Gap.sm,
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    alert.title,
-                                    style: AppText.labelSmall.copyWith(
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    alert.body,
-                                    style: AppText.caption.copyWith(
-                                      fontSize: 13,
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const Icon(
-                              Icons.arrow_forward_rounded,
-                              color: AppColors.inkSoft,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    DashboardSections(
-                      childName: selected.name,
-                      summary: summary,
-                      today: data.today,
-                      onAlertTap: () => context.go(Routes.parentAlerts),
-                    ),
-                  ],
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -290,7 +309,12 @@ class _ChildChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ChildAvatar(studentId: child.id, name: child.name, size: 32),
+                ChildAvatar(
+                  studentId: child.id,
+                  name: child.name,
+                  gender: child.gender,
+                  size: 32,
+                ),
                 Gap.xs,
                 Text(
                   child.name,

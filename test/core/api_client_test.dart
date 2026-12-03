@@ -64,37 +64,43 @@ void main() {
         reason: 'Connection refused',
       );
       final text = describeDioError(error);
-      expect(text, contains('POST http://127.0.0.1:4000/api/v1/auth/otp/request'));
+      expect(
+        text,
+        contains('POST http://127.0.0.1:4000/api/v1/auth/otp/request'),
+      );
       expect(text, contains('type: connectionError'));
       expect(text, contains('Connection refused'));
       expect(text, contains('hint: no response'));
     });
 
-    test('API error shows status and body but never the token or request body', () {
-      final options = RequestOptions(
-        baseUrl: 'http://test/api/v1',
-        path: '/auth/student/pin',
-        method: 'POST',
-        headers: {'Authorization': 'Bearer secret-token'},
-        data: {'pin': '1234'},
-      );
-      final text = describeDioError(
-        DioException.badResponse(
-          statusCode: 401,
-          requestOptions: options,
-          response: Response(
-            requestOptions: options,
+    test(
+      'API error shows status and body but never the token or request body',
+      () {
+        final options = RequestOptions(
+          baseUrl: 'http://test/api/v1',
+          path: '/auth/student/pin',
+          method: 'POST',
+          headers: {'Authorization': 'Bearer secret-token'},
+          data: {'pin': '1234'},
+        );
+        final text = describeDioError(
+          DioException.badResponse(
             statusCode: 401,
-            data: {'code': 'INVALID_CREDENTIALS'},
+            requestOptions: options,
+            response: Response(
+              requestOptions: options,
+              statusCode: 401,
+              data: {'code': 'INVALID_CREDENTIALS'},
+            ),
           ),
-        ),
-      );
-      expect(text, contains('status: 401'));
-      expect(text, contains('INVALID_CREDENTIALS'));
-      expect(text, isNot(contains('secret-token')));
-      expect(text, isNot(contains('1234')));
-      expect(text, isNot(contains('hint:')));
-    });
+        );
+        expect(text, contains('status: 401'));
+        expect(text, contains('INVALID_CREDENTIALS'));
+        expect(text, isNot(contains('secret-token')));
+        expect(text, isNot(contains('1234')));
+        expect(text, isNot(contains('hint:')));
+      },
+    );
   });
 
   test('401 on an authenticated call triggers onUnauthorized', () async {

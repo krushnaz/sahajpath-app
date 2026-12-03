@@ -28,7 +28,10 @@ void main() {
   final aarav = DemoStudents.aarav.id;
 
   /// Loads the cubit with real timers before the frame is captured.
-  Future<C> loaded<C extends LoadCubit<Object?>>(WidgetTester t, C cubit) async {
+  Future<C> loaded<C extends LoadCubit<Object?>>(
+    WidgetTester t,
+    C cubit,
+  ) async {
     await t.runAsync(cubit.load);
     return cubit;
   }

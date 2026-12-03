@@ -133,7 +133,11 @@ void main() {
     expect(c.state.panel, LessonPanel.none);
     expect(c.state.playing, isTrue);
     c.debugTick();
-    expect(c.state.panel, LessonPanel.none, reason: 'answered checks do not repeat');
+    expect(
+      c.state.panel,
+      LessonPanel.none,
+      reason: 'answered checks do not repeat',
+    );
     await c.close();
   });
 

@@ -62,6 +62,10 @@ class OtpLoginCubit extends Cubit<OtpLoginState> {
 
   static bool isValidPhone(String value) => _indianMobile.hasMatch(value);
 
+  /// Bumped by [changeNumber]: a code request still in flight when the parent taps "Change"
+  /// must not move the flow back to the code screen when its reply arrives.
+  var _attempt = 0;
+
   Future<void> submitPhone(String input) async {
     final phone = input.trim();
     if (!isValidPhone(phone)) {
@@ -74,11 +78,14 @@ class OtpLoginCubit extends Cubit<OtpLoginState> {
   Future<void> resend() => _sendCode(state.phone);
 
   Future<void> _sendCode(String phone) async {
+    final attempt = ++_attempt;
     emit(state.copyWith(phone: phone, busy: true));
     try {
       await _requestOtp('+91$phone');
+      if (attempt != _attempt || isClosed) return;
       emit(state.copyWith(step: OtpStep.code, busy: false));
     } on Failure catch (failure) {
+      if (attempt != _attempt || isClosed) return;
       emit(state.copyWith(busy: false, failure: failure));
     }
   }
@@ -98,5 +105,10 @@ class OtpLoginCubit extends Cubit<OtpLoginState> {
     }
   }
 
-  void changeNumber() => emit(OtpLoginState(phone: state.phone));
+  /// Back to the phone step (keeps the number so it can be edited). Cancels any pending request.
+  void changeNumber() {
+    _attempt++;
+    if (state.step == OtpStep.phone && !state.busy) return;
+    emit(OtpLoginState(phone: state.phone));
+  }
 }

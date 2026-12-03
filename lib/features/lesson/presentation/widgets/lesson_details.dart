@@ -151,6 +151,7 @@ class LessonDetails extends StatelessWidget {
                       children: [
                         VideoThumbnail(
                           image: next.posterImage,
+                          imageUrl: next.posterUrl,
                           duration: LessonStrings.countdown(next.duration),
                         ),
                         Gap.sm,

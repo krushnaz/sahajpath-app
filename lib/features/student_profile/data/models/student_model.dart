@@ -9,6 +9,7 @@ abstract final class StudentModel {
     language: json['language'] as String,
     interests: ((json['interests'] as List<dynamic>?) ?? const [])
         .cast<String>(),
+    gender: Gender.fromWire(json['gender']),
     hasPin: json['hasPin'] as bool? ?? false,
     school: json['school'] as String?,
     dailyGoalMinutes: (json['dailyGoalMinutes'] as num?)?.toInt(),
@@ -21,6 +22,7 @@ abstract final class StudentModel {
     'grade': student.grade,
     'language': student.language,
     'interests': student.interests,
+    if (student.gender != null) 'gender': student.gender!.wire,
     'hasPin': student.hasPin,
     if (student.school != null) 'school': student.school,
     if (student.dailyGoalMinutes != null)
@@ -33,6 +35,7 @@ abstract final class StudentModel {
     'grade': student.grade,
     'language': student.language,
     'interests': student.interests,
+    if (student.gender != null) 'gender': student.gender!.wire,
   };
 
   /// `PATCH /students/:id` body: only the fields being changed. The board is sent as its code
@@ -44,6 +47,7 @@ abstract final class StudentModel {
     if (update.language != null) 'language': update.language,
     if (update.school != null) 'school': update.school,
     if (update.interests != null) 'interests': update.interests,
+    if (update.gender != null) 'gender': update.gender!.wire,
     if (update.dailyGoalMinutes != null)
       'dailyGoalMinutes': update.dailyGoalMinutes
     else if (update.clearDailyGoal)

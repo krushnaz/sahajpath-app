@@ -31,42 +31,53 @@ class _ReportsPageState extends State<ReportsPage> {
         bottom: false,
         child: LoadStateView<ReportsOverviewCubit, ReportsOverview>(
           skeleton: SkeletonLayout.list,
-          builder: (context, data) => RefreshIndicator(
-            onRefresh: () => context.read<ReportsOverviewCubit>().load(),
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-              children: [
-                TabTitle(
-                  title: ParentReportsStrings.reportsTitle,
-                  subtitle: ParentReportsStrings.childLine(
-                    data.childName,
-                    data.grade,
-                  ),
+          // The title stays pinned; filters and reports scroll under it.
+          builder: (context, data) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TabTitle(
+                title: ParentReportsStrings.reportsTitle,
+                subtitle: ParentReportsStrings.childLine(
+                  data.childName,
+                  data.grade,
                 ),
-                Padding(
-                  padding: AppSpacing.pagePadding,
-                  child: Wrap(
-                    spacing: AppSpacing.xs,
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () => context.read<ReportsOverviewCubit>().load(),
+                  child: ListView(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xl),
                     children: [
-                      _chip(_ReportFilter.all, ParentReportsStrings.filterAll),
-                      _chip(
-                        _ReportFilter.daily,
-                        ParentReportsStrings.filterDaily,
+                      Padding(
+                        padding: AppSpacing.pagePadding,
+                        child: Wrap(
+                          spacing: AppSpacing.xs,
+                          children: [
+                            _chip(
+                              _ReportFilter.all,
+                              ParentReportsStrings.filterAll,
+                            ),
+                            _chip(
+                              _ReportFilter.daily,
+                              ParentReportsStrings.filterDaily,
+                            ),
+                            _chip(
+                              _ReportFilter.weekly,
+                              ParentReportsStrings.filterWeekly,
+                            ),
+                          ],
+                        ),
                       ),
-                      _chip(
-                        _ReportFilter.weekly,
-                        ParentReportsStrings.filterWeekly,
+                      Gap.md,
+                      Padding(
+                        padding: AppSpacing.pagePadding,
+                        child: _content(context, data),
                       ),
                     ],
                   ),
                 ),
-                Gap.md,
-                Padding(
-                  padding: AppSpacing.pagePadding,
-                  child: _content(context, data),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

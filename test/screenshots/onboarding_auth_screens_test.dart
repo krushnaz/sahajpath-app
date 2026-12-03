@@ -21,24 +21,34 @@ void main() {
       requestOtp: RequestOtp(repo),
       verifyOtp: VerifyOtp(repo),
     );
-    if (phone.isNotEmpty) cubit.emit(OtpLoginState(phone: phone, step: OtpStep.code));
+    if (phone.isNotEmpty) {
+      cubit.emit(OtpLoginState(phone: phone, step: OtpStep.code));
+    }
     return cubit;
   }
 
   testWidgets('05 splash', (t) => shoot(t, '05_splash', const SplashPage()));
   testWidgets('05 welcome', (t) => shoot(t, '05_welcome', const WelcomePage()));
-  testWidgets('06 phone login', (t) => shoot(
-    t,
-    '06_phone_login',
-    const LoginPage(),
-    providers: [BlocProvider<OtpLoginCubit>(create: (_) => otpCubit())],
-  ));
-  testWidgets('06 verify code', (t) => shoot(
-    t,
-    '06_verify_code',
-    const VerifyOtpPage(),
-    providers: [
-      BlocProvider<OtpLoginCubit>(create: (_) => otpCubit(phone: '9876543210')),
-    ],
-  ));
+  testWidgets(
+    '06 phone login',
+    (t) => shoot(
+      t,
+      '06_phone_login',
+      const LoginPage(),
+      providers: [BlocProvider<OtpLoginCubit>(create: (_) => otpCubit())],
+    ),
+  );
+  testWidgets(
+    '06 verify code',
+    (t) => shoot(
+      t,
+      '06_verify_code',
+      const VerifyOtpPage(),
+      providers: [
+        BlocProvider<OtpLoginCubit>(
+          create: (_) => otpCubit(phone: '9876543210'),
+        ),
+      ],
+    ),
+  );
 }

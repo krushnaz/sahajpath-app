@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahajpath_app/app/localization/app_localizations.dart';
 import 'package:sahajpath_app/core/constants/app_assets.dart';
+import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/authentication/presentation/auth_strings.dart';
@@ -54,7 +55,16 @@ class _VerifyOtpPageState extends State<VerifyOtpPage> {
     _startCountdown();
   }
 
-  void _changeNumber() => context.pop();
+  /// Back to the phone step. Resets the flow first, so a code request still in flight cannot
+  /// reopen this screen, and works even when this screen has nothing below it to pop to.
+  void _changeNumber() {
+    context.read<OtpLoginCubit>().changeNumber();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(Routes.login);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

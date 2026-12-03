@@ -29,16 +29,22 @@ class _SheetHostState extends State<_SheetHost> {
 }
 
 void main() {
-  testWidgets('sign-out sheet', (t) => shoot(
-    t,
-    'account_sign_out_sheet',
-    _SheetHost(AccountActions.confirmSignOut),
-    providers: demoSessionProviders(),
-  ));
-  testWidgets('grown-ups check sheet', (t) => shoot(
-    t,
-    'account_parent_gate_sheet',
-    _SheetHost(AccountActions.openParentDashboard),
-    providers: demoSessionProviders(),
-  ));
+  testWidgets(
+    'sign-out sheet',
+    (t) => shoot(
+      t,
+      'account_sign_out_sheet',
+      _SheetHost(AccountActions.confirmSignOut),
+      providers: demoSessionProviders(),
+    ),
+  );
+  testWidgets(
+    'grown-ups check sheet',
+    (t) => shoot(
+      t,
+      'account_parent_gate_sheet',
+      _SheetHost(AccountActions.openParentDashboard),
+      providers: demoSessionProviders(),
+    ),
+  );
 }

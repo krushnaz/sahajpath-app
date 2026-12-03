@@ -110,7 +110,15 @@ abstract final class ChildSetupStrings {
   static String readyTitleA(String name) => '$name’s tutor is\n';
   static const readyTitleB = 'ready!';
   static const readyBody = 'Here’s what we know. Edit it anytime from Profile.';
-  static const meetTutor = 'Meet the tutor';
+  static const startWarmup = 'Start quick warm-up';
+
+  // Gender (step 1).
+  static const genderLabel = 'Your child is a';
+  static const boy = 'Boy';
+  static const girl = 'Girl';
+  static const preferNotToSay = 'Prefer not to say';
+  static const genderHelp =
+      'Only used to pick a profile picture. You can change it later.';
   static const addAnother = 'Add another child';
 
   static String goalLabel(int minutes) => minutes < 60

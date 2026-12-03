@@ -9,8 +9,9 @@ import 'package:sahajpath_app/features/lesson/domain/repositories/lesson_reposit
 ///   GET /students/{id}/library/lessons/{lessonId}/video
 ///
 /// The backend returns only the PUBLISHED version in the child's medium, for a chapter the child
-/// can see, with short-lived signed URLs. Not built on the backend yet, so empty here rather than
-/// invented: transcript, quick checks, notes, up next and the teacher name.
+/// can see, with short-lived signed URLs, plus the transcript, notes and up-next lessons when they
+/// exist (empty lists otherwise). Not built on the backend yet, so empty here rather than
+/// invented: quick checks and the teacher name.
 class LessonRepositoryImpl implements LessonRepository {
   LessonRepositoryImpl(this._api, this._studentId);
 
@@ -97,7 +98,9 @@ class LessonRepositoryImpl implements LessonRepository {
       posterUrl: thumbnail is Map<String, dynamic>
           ? thumbnail['url'] as String?
           : null,
-      transcript: const [],
+      transcript: _transcript(data['transcript']),
+      notes: _strings(data['notes']),
+      upNext: _upNext(data['upNext']),
       quickChecks: const [],
       video: LessonVideoSource(
         url: _str(video, 'url'),
@@ -108,6 +111,48 @@ class LessonRepositoryImpl implements LessonRepository {
         version: _int(data, 'version'),
       ),
     );
+  }
+
+  /// Timed narration from the backend (`[{ startSec, endSec, text }]`); empty when absent.
+  static List<TranscriptLine> _transcript(Object? value) {
+    if (value is! List) return const [];
+    return [
+      for (final cue in value)
+        if (cue is Map && cue['startSec'] is num && cue['text'] is String)
+          TranscriptLine(
+            at: Duration(
+              milliseconds: ((cue['startSec'] as num) * 1000).round(),
+            ),
+            text: cue['text'] as String,
+          ),
+    ];
+  }
+
+  static List<String> _strings(Object? value) =>
+      value is List ? value.whereType<String>().toList() : const [];
+
+  /// Next lessons of the chapter (`[{ lessonId, title, durationSec }]`).
+  static List<UpNextLesson> _upNext(Object? value) {
+    if (value is! List) return const [];
+    return [
+      for (final next in value)
+        if (next is Map &&
+            next['lessonId'] is String &&
+            next['title'] is String)
+          UpNextLesson(
+            id: next['lessonId'] as String,
+            title: next['title'] as String,
+            duration: Duration(
+              seconds: next['durationSec'] is num
+                  ? (next['durationSec'] as num).toInt()
+                  : 0,
+            ),
+            posterImage: AppAssets.lessonReflection,
+            posterUrl: next['thumbnail'] is Map
+                ? (next['thumbnail'] as Map)['url'] as String?
+                : null,
+          ),
+    ];
   }
 
   static Map<String, dynamic> _map(Object? value) {

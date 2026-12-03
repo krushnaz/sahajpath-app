@@ -50,6 +50,7 @@ class LessonSummary extends Equatable {
     this.watchedLabel,
     this.downloadSizeMb,
     this.watchedFraction = 0,
+    this.thumbnailUrl,
   });
 
   final String id;
@@ -73,6 +74,9 @@ class LessonSummary extends Equatable {
   /// 0..1, drawn under the thumbnail of an in-progress lesson.
   final double watchedFraction;
 
+  /// Signed URL of the admin-uploaded thumbnail; null shows the default artwork.
+  final String? thumbnailUrl;
+
   @override
   List<Object?> get props => [
     id,
@@ -87,6 +91,7 @@ class LessonSummary extends Equatable {
     watchedLabel,
     downloadSizeMb,
     watchedFraction,
+    thumbnailUrl,
   ];
 }
 

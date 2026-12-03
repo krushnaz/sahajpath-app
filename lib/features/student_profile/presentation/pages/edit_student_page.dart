@@ -9,6 +9,8 @@ import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/child_setup/domain/entities/setup_options.dart';
 import 'package:sahajpath_app/features/child_setup/presentation/bloc/setup_options_cubit.dart';
 import 'package:sahajpath_app/features/child_setup/presentation/widgets/setup_widgets.dart';
+import 'package:sahajpath_app/features/child_setup/presentation/child_setup_strings.dart';
+import 'package:sahajpath_app/features/student_profile/domain/entities/student.dart';
 import 'package:sahajpath_app/features/student_profile/presentation/bloc/edit_student_cubit.dart';
 import 'package:sahajpath_app/features/student_profile/presentation/student_profile_strings.dart';
 
@@ -137,6 +139,27 @@ class _FormState extends State<_Form> {
             ),
           ),
         ),
+        Gap.md,
+        _Label(ChildSetupStrings.genderLabel),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (gender, label, emoji) in const [
+              (Gender.male, ChildSetupStrings.boy, '👦'),
+              (Gender.female, ChildSetupStrings.girl, '👧'),
+              (Gender.other, ChildSetupStrings.preferNotToSay, '🙂'),
+            ])
+              SelectChip(
+                label: label,
+                emoji: emoji,
+                selected: state.gender == gender,
+                onTap: enabled ? () => cubit.setGender(gender) : null,
+              ),
+          ],
+        ),
+        Gap.xs,
+        Text(ChildSetupStrings.genderHelp, style: AppText.caption),
         Gap.md,
         _Label(StudentProfileStrings.schoolLabel),
         TextField(

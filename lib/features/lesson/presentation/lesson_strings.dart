@@ -17,7 +17,7 @@ abstract final class LessonStrings {
   static const transcript = 'Transcript';
   static const notes = 'Notes';
   static const upNext = 'Up next';
-  static const askADoubt = 'Ask a doubt';
+  static const askADoubt = 'Ask AI Tutor';
   static const play = 'Play';
   static const pause = 'Pause';
   static const mute = 'Sound';

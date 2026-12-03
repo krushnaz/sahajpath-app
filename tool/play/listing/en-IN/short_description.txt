@@ -1,0 +1,1 @@
+A friendly AI tutor that teaches from your school textbook, one-to-one.

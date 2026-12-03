@@ -74,7 +74,13 @@ void main() {
   });
 
   test('prefix matching does not catch look-alike paths', () {
-    expect(Routes.matchesPrefix('/parentx', Routes.parentOnlyPrefixes), isFalse);
-    expect(Routes.matchesPrefix('/parent/alerts', Routes.parentOnlyPrefixes), isTrue);
+    expect(
+      Routes.matchesPrefix('/parentx', Routes.parentOnlyPrefixes),
+      isFalse,
+    );
+    expect(
+      Routes.matchesPrefix('/parent/alerts', Routes.parentOnlyPrefixes),
+      isTrue,
+    );
   });
 }

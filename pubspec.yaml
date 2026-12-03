@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ^3.13.5
@@ -46,6 +46,10 @@ dependencies:
     sdk: flutter
   shared_preferences: ^2.5.6
   video_player: ^2.14.1
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  permission_handler: ^12.0.1
+  rive: ^0.14.11
 
 dev_dependencies:
   flutter_test:
@@ -72,6 +76,8 @@ flutter:
     - assets/images/illustrations/
     - assets/images/avatars/
     - assets/images/content/
+    # Sahaj, the animated AI tutor (built from rive/sahaj-tutor with the Rive CLI).
+    - assets/rive/
 
   fonts:
     - family: PlusJakartaSans

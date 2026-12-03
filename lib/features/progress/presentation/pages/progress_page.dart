@@ -49,9 +49,15 @@ class _ProgressViewState extends State<_ProgressView> {
       child: AppPage(
         topTint: AppColors.headerCream,
         topTintHeight: 150,
-        children: [
-          Gap.md,
-          Row(
+        // Pinned title bar; the rest scrolls (and pulls to refresh).
+        header: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.md,
+            AppSpacing.page,
+            AppSpacing.md,
+          ),
+          child: Row(
             children: [
               Expanded(
                 child: Semantics(
@@ -67,7 +73,8 @@ class _ProgressViewState extends State<_ProgressView> {
               ),
             ],
           ),
-          Gap.md,
+        ),
+        children: [
           if (data.isEmpty) ...[
             const MessageCard(
               key: ValueKey('progress-empty'),

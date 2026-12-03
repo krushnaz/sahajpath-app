@@ -62,11 +62,15 @@ class TestPaper extends Equatable {
     required this.timeLimit,
     required this.dueLabel,
     required this.questions,
+    this.isPractice = false,
   });
 
   final String id;
   final String title;
   final String description;
+
+  /// A PRACTICE set (the AI tutor may give hints while answering). Tests and quizzes: false.
+  final bool isPractice;
 
   /// [Duration.zero] = untimed (the attempt counts time up instead of down).
   final Duration timeLimit;
@@ -88,6 +92,7 @@ class TestPaper extends Equatable {
     timeLimit,
     dueLabel,
     questions,
+    isPractice,
   ];
 }
 
@@ -167,9 +172,17 @@ class TestResult extends Equatable {
     this.autoChecked = false,
     this.correctCount,
     this.questionCount,
+    this.attemptId,
+    this.isPractice = false,
   });
 
   final String testId;
+
+  /// The submitted attempt (the AI tutor reviews it). Null in demo data.
+  final String? attemptId;
+
+  /// A PRACTICE set (tutor review follows the plan's practice flag, else its test flag).
+  final bool isPractice;
   final String title;
   final int percent;
   final num mcqScore;
@@ -200,6 +213,8 @@ class TestResult extends Equatable {
     autoChecked,
     correctCount,
     questionCount,
+    attemptId,
+    isPractice,
   ];
 }
 
@@ -258,10 +273,16 @@ class AnswerReview extends Equatable {
     this.explanation,
     this.autoChecked = false,
     this.nextQuestionId,
+    this.attemptId,
+    this.isPractice = false,
   });
 
   final String testId;
   final String questionId;
+
+  /// The submitted attempt this answer belongs to (AI tutor review). Null in demo data.
+  final String? attemptId;
+  final bool isPractice;
   final int number;
   final int totalQuestions;
   final QuestionType type;
@@ -315,5 +336,7 @@ class AnswerReview extends Equatable {
     explanation,
     autoChecked,
     nextQuestionId,
+    attemptId,
+    isPractice,
   ];
 }

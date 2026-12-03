@@ -13,6 +13,24 @@ export 'app_typography.dart';
 /// The approved design is light-only. Screens use [AppColors] directly, so there is no dark
 /// theme until a dark palette is designed (see docs/progress for the open decision).
 abstract final class AppTheme {
+  /// System bars on every (light) screen: transparent bars with dark icons, so the clock,
+  /// battery and notifications stay visible. Applied app-wide in `app.dart`; a screen with a dark
+  /// top (the lesson video) overrides it with its own `AnnotatedRegion`.
+  static const systemBars = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark, // Android
+    statusBarBrightness: Brightness.light, // iOS
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarDividerColor: Colors.transparent,
+  );
+
+  /// Same bars with white status icons, for screens whose top is dark.
+  static final systemBarsOnDark = systemBars.copyWith(
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+  );
+
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: AppColors.primary,
@@ -60,7 +78,7 @@ abstract final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         foregroundColor: AppColors.ink,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        systemOverlayStyle: systemBars,
         titleTextStyle: AppText.title,
       ),
       dividerTheme: const DividerThemeData(

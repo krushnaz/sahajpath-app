@@ -130,6 +130,7 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
       description: Json.strOrNull(s, 'description') ?? '',
       timeLimit: Duration(minutes: minutes),
       dueLabel: '',
+      isPractice: Json.strOrNull(s, 'type') == 'PRACTICE',
       questions: [
         for (final (i, q) in Json.list(s['questions'], 'questions').indexed)
           _question(q, i),
@@ -265,6 +266,8 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
         .fold<num>(0, (s, x) => s + Json.number(x, key, 0));
     return TestResult(
       testId: setId,
+      attemptId: Json.strOrNull(a, 'id'),
+      isPractice: Json.strOrNull(a, 'type') == 'PRACTICE',
       title: Json.strOrNull(a, 'title') ?? '',
       percent: Json.integer(a, 'percent', 0),
       mcqScore: sum(false, 'marksAwarded'),
@@ -385,6 +388,8 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
     return AnswerReview(
       testId: setId,
       questionId: questionId,
+      attemptId: Json.strOrNull(a, 'id'),
+      isPractice: Json.strOrNull(a, 'type') == 'PRACTICE',
       number: Json.integer(x, 'number', index + 1),
       totalQuestions: answers.length,
       type: type,

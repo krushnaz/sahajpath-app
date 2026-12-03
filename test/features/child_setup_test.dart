@@ -50,6 +50,20 @@ void main() {
       prefs = MockChildPreferencesRepository();
     });
 
+    test(
+      'step 1 needs a gender choice (prefer not to say counts) and sends it',
+      () async {
+        final cubit = build()..setName('Riya');
+        expect(cubit.state.canContinue, isFalse);
+        await cubit.next();
+        expect(cubit.state.step, SetupStep.name);
+        cubit.setGender(Gender.other);
+        expect(cubit.state.canContinue, isTrue);
+        await cubit.next();
+        expect(cubit.state.step, SetupStep.board);
+      },
+    );
+
     test('rejects a one-letter name and stays on step 1', () async {
       final cubit = build()..setName('A');
       await cubit.next();
@@ -58,7 +72,9 @@ void main() {
     });
 
     test('each step needs its answer before continuing', () async {
-      final cubit = build()..setName('Riya');
+      final cubit = build()
+        ..setName('Riya')
+        ..setGender(Gender.female);
       await cubit.next();
       expect(cubit.state.step, SetupStep.board, reason: 'board before class');
       expect(cubit.state.canContinue, isFalse);
@@ -103,7 +119,9 @@ void main() {
     });
 
     test('back moves to the previous step and is false on step 1', () async {
-      final cubit = build()..setName('Riya');
+      final cubit = build()
+        ..setName('Riya')
+        ..setGender(Gender.female);
       await cubit.next();
       expect(cubit.back(), isTrue);
       expect(cubit.state.step, SetupStep.name);
@@ -113,7 +131,8 @@ void main() {
     Future<ChildSetupCubit> completeAll({bool consent = true}) async {
       final cubit = build()
         ..acceptConsent(consent)
-        ..setName(' Riya ');
+        ..setName(' Riya ')
+        ..setGender(Gender.female);
       await cubit.next();
       cubit
         ..setBoard('CBSE')
@@ -135,21 +154,23 @@ void main() {
       return cubit;
     }
 
-    test('last step creates the child with consent and saves preferences',
-        () async {
-      final cubit = await completeAll();
-      final created = cubit.state.created!;
-      expect(created.name, 'Riya');
-      expect(created.grade, 7);
-      expect(created.language, 'hi');
-      expect(students.consentVersion, AppConfig.consentVersion);
-      expect(students.lastCreated!.interests, ['Cricket', 'Music', 'Space']);
-      final saved = await prefs.load(created.id);
-      expect(saved!.dailyGoalMinutes, 60);
-      expect(saved.bestTime, StudyTime.morning);
-      expect(saved.subjectFeelings, {'science': SubjectFeeling.love});
-      expect(saved.monthlyHours, 30);
-    });
+    test(
+      'last step creates the child with consent and saves preferences',
+      () async {
+        final cubit = await completeAll();
+        final created = cubit.state.created!;
+        expect(created.name, 'Riya');
+        expect(created.grade, 7);
+        expect(created.language, 'hi');
+        expect(students.consentVersion, AppConfig.consentVersion);
+        expect(students.lastCreated!.interests, ['Cricket', 'Music', 'Space']);
+        final saved = await prefs.load(created.id);
+        expect(saved!.dailyGoalMinutes, 60);
+        expect(saved.bestTime, StudyTime.morning);
+        expect(saved.subjectFeelings, {'science': SubjectFeeling.love});
+        expect(saved.monthlyHours, 30);
+      },
+    );
 
     test('without consent the profile is not created', () async {
       final cubit = await completeAll(consent: false);

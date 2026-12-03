@@ -66,25 +66,17 @@ class _PracticeViewState extends State<_PracticeView> {
     final weakSpot = data.weakSpot;
 
     return AppPage(
-      children: [
-        Gap.md,
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(PracticeStrings.title, style: AppText.display),
-              ),
-            ),
-            CircleIconButton(
-              icon: _filter.isEmpty
-                  ? Icons.filter_alt_outlined
-                  : Icons.filter_alt_rounded,
-              tooltip: PracticeStrings.filter,
-              onPressed: _pickFilter,
-            ),
-          ],
+      // Pinned title bar; the rest scrolls.
+      header: _TitleBar(
+        trailing: CircleIconButton(
+          icon: _filter.isEmpty
+              ? Icons.filter_alt_outlined
+              : Icons.filter_alt_rounded,
+          tooltip: PracticeStrings.filter,
+          onPressed: _pickFilter,
         ),
+      ),
+      children: [
         Text(
           data.library
               ? PracticeStrings.libraryTitle
@@ -332,12 +324,8 @@ class _EmptyLibraryView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppPage(
+      header: const _TitleBar(),
       children: [
-        Gap.md,
-        Semantics(
-          header: true,
-          child: Text(PracticeStrings.title, style: AppText.display),
-        ),
         Gap.xl,
         const Icon(
           Icons.assignment_outlined,
@@ -597,12 +585,8 @@ class _CaughtUpView extends StatelessWidget {
   Widget build(BuildContext context) {
     final weakSpot = data.weakSpot;
     return AppPage(
+      header: const _TitleBar(),
       children: [
-        Gap.md,
-        Semantics(
-          header: true,
-          child: Text(PracticeStrings.title, style: AppText.display),
-        ),
         Gap.xs,
         _CountPills(data: data, caughtUp: true),
         Gap.md,
@@ -646,6 +630,36 @@ class _CaughtUpView extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Practice" title (and optional action), pinned above the scrolling content.
+class _TitleBar extends StatelessWidget {
+  const _TitleBar({this.trailing});
+
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        AppSpacing.md,
+        AppSpacing.page,
+        0,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(PracticeStrings.title, style: AppText.display),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
     );
   }
 }

@@ -85,13 +85,6 @@ class IllustratedScaffold extends StatelessWidget {
               top: topInset + tag.top,
               child: tag.child,
             ),
-          if (leading != null || trailing != null)
-            Positioned(
-              left: AppSpacing.page,
-              right: AppSpacing.page,
-              top: topInset + AppSpacing.xs,
-              child: Row(children: [?leading, const Spacer(), ?trailing]),
-            ),
         ],
       ),
     );
@@ -121,24 +114,38 @@ class IllustratedScaffold extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
-            child: scrollable ? SingleChildScrollView(child: content) : content,
-          ),
-          if (bottom != null)
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.only(bottom: AppSpacing.md),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.page,
-                  AppSpacing.xs,
-                  AppSpacing.page,
-                  0,
-                ),
-                child: bottom,
+          Column(
+            children: [
+              Expanded(
+                child: scrollable
+                    ? SingleChildScrollView(child: content)
+                    : content,
               ),
+              if (bottom != null)
+                SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.xs,
+                      AppSpacing.page,
+                      0,
+                    ),
+                    child: bottom,
+                  ),
+                ),
+            ],
+          ),
+          // Back / step controls stay fixed at the top while the content scrolls under them.
+          if (leading != null || trailing != null)
+            Positioned(
+              left: AppSpacing.page,
+              right: AppSpacing.page,
+              top: topInset + AppSpacing.xs,
+              child: Row(children: [?leading, const Spacer(), ?trailing]),
             ),
         ],
       ),

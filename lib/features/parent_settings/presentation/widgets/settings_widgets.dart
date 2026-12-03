@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:sahajpath_app/core/constants/app_assets.dart';
+import 'package:sahajpath_app/features/student_profile/presentation/student_avatar.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/parent_settings/presentation/parent_settings_strings.dart';
-import 'package:sahajpath_app/features/student_profile/data/repositories/mock_student_repository.dart';
 import 'package:sahajpath_app/features/student_profile/domain/entities/student.dart';
 
 /// Grey caps section label above a settings group ("REPORTS", "CHILDREN").
@@ -23,7 +22,7 @@ class SettingsSectionLabel extends StatelessWidget {
   }
 }
 
-/// Child avatar: the demo artwork for the demo children, initials otherwise.
+/// Child avatar: gender-based artwork ([defaultAvatarAsset]), initials otherwise.
 class ChildAvatar extends StatelessWidget {
   const ChildAvatar({super.key, required this.student, this.size = 80});
 
@@ -32,11 +31,10 @@ class ChildAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final asset = switch (student.id) {
-      _ when student.id == DemoStudents.aarav.id => AppAssets.avatarAarav,
-      _ when student.id == DemoStudents.anya.id => AppAssets.avatarAnya,
-      _ => null,
-    };
+    final asset = defaultAvatarAsset(
+      studentId: student.id,
+      gender: student.gender,
+    );
     if (asset != null) return AvatarImage(image: asset, size: size);
     return Container(
       width: size,

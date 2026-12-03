@@ -16,6 +16,7 @@ abstract final class AccountActions {
   static const switchProfile = 'Switch profile';
   static const parentDashboard = 'Parent dashboard';
   static const signOut = 'Sign out';
+  static const logOut = 'Log out';
   static const signOutTitle = 'Sign out of SahajPath?';
   static const signOutBody =
       'Everyone on this phone will be signed out. You’ll need the parent’s mobile number and an SMS code to sign in again.';

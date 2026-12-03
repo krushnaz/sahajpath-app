@@ -13,7 +13,6 @@ import 'package:sahajpath_app/features/student_profile/presentation/bloc/active_
 
 class MockAuthRepository extends Mock implements AuthRepository {}
 
-
 const parentSession = AuthSession(
   accessToken: 't',
   role: UserRole.parent,
@@ -289,5 +288,4 @@ void main() {
       await session.close();
     });
   });
-
 }

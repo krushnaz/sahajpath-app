@@ -13,7 +13,8 @@ class AppNavItem {
   final String label;
 }
 
-/// Bottom navigation from the design: white bar, the active tab has a light-blue pill behind a
+/// Floating, rounded bottom navigation: a white pill with a soft shadow, inset from the screen
+/// edges and lifted above the system gesture bar. The active tab has a light-blue pill behind a
 /// filled icon and a blue label. Used by both the child app and the parent app.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({
@@ -29,26 +30,57 @@ class AppBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
+    return ColoredBox(
+      // Same as the tab pages' background, so the pill looks like it floats over the page.
+      color: AppColors.background,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: AppSizes.bottomNavHeight,
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavButton(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    onTap: () => onTap(i),
-                  ),
+        minimum: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xxs,
+            AppSpacing.md,
+            0,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppRadius.xl + 8),
+              border: Border.all(
+                color: AppColors.border.withValues(alpha: 0.6),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
                 ),
-            ],
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.04),
+                  blurRadius: 4,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(AppRadius.xl + 8),
+              child: SizedBox(
+                height: AppSizes.bottomNavHeight,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: _NavButton(
+                          item: items[i],
+                          selected: i == currentIndex,
+                          onTap: () => onTap(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

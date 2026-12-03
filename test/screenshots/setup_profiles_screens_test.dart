@@ -89,28 +89,37 @@ void main() {
     ],
   );
 
-  testWidgets('06 consent', (t) => shoot(
-    t,
-    '06_consent',
-    const ConsentPage(),
-    providers: [BlocProvider<ChildSetupCubit>(create: (_) => setup())],
-  ));
+  testWidgets(
+    '06 consent',
+    (t) => shoot(
+      t,
+      '06_consent',
+      const ConsentPage(),
+      providers: [BlocProvider<ChildSetupCubit>(create: (_) => setup())],
+    ),
+  );
   testWidgets('07 name', (t) => step(t, '07_name', SetupStep.name));
   testWidgets('07 class', (t) => step(t, '07_class', SetupStep.grade));
   testWidgets('07 board', (t) => step(t, '07_board', SetupStep.board));
-  testWidgets('07 interests', (t) => step(t, '07_interests', SetupStep.interests));
+  testWidgets(
+    '07 interests',
+    (t) => step(t, '07_interests', SetupStep.interests),
+  );
   testWidgets('08 subjects', (t) => step(t, '08_subjects', SetupStep.subjects));
   testWidgets('08 goal', (t) => step(t, '08_goal', SetupStep.goal));
-  testWidgets('08 all set', (t) => shoot(
-    t,
-    '08_all_set',
-    const SetupDonePage(),
-    providers: [
-      ...demoSessionProviders(),
-      BlocProvider<ChildSetupCubit>(create: (_) => setup(created: true)),
-      options(),
-    ],
-  ));
+  testWidgets(
+    '08 all set',
+    (t) => shoot(
+      t,
+      '08_all_set',
+      const SetupDonePage(),
+      providers: [
+        ...demoSessionProviders(),
+        BlocProvider<ChildSetupCubit>(create: (_) => setup(created: true)),
+        options(),
+      ],
+    ),
+  );
 
   SetPinCubit pin(String typed, {bool confirm = false}) {
     final cubit = SetPinCubit(
@@ -132,53 +141,64 @@ void main() {
     return cubit;
   }
 
-  testWidgets('09 set pin', (t) => shoot(
-    t,
-    '09_set_pin',
-    const SetPinPage(),
-    providers: [
-      BlocProvider<ChildSetupCubit>(create: (_) => setup(created: true)),
-      BlocProvider<SetPinCubit>(create: (_) => pin('24')),
-    ],
-  ));
-  testWidgets('09 confirm pin', (t) => shoot(
-    t,
-    '09_confirm_pin',
-    const SetPinPage(),
-    providers: [
-      BlocProvider<ChildSetupCubit>(create: (_) => setup(created: true)),
-      BlocProvider<SetPinCubit>(create: (_) => pin('2468', confirm: true)),
-    ],
-  ));
-  testWidgets('09 who is learning', (t) => shoot(
-    t,
-    '09_whos_learning',
-    const ProfilesPage(),
-    providers: [
-      BlocProvider<StudentsCubit>(
-        create: (_) => StudentsCubit(ListStudents(students))
-          ..emit(
-            const StudentsState(
-              status: StudentsStatus.loaded,
-              students: [DemoStudents.aarav, DemoStudents.anya],
+  testWidgets(
+    '09 set pin',
+    (t) => shoot(
+      t,
+      '09_set_pin',
+      const SetPinPage(),
+      providers: [
+        BlocProvider<ChildSetupCubit>(create: (_) => setup(created: true)),
+        BlocProvider<SetPinCubit>(create: (_) => pin('24')),
+      ],
+    ),
+  );
+  testWidgets(
+    '09 confirm pin',
+    (t) => shoot(
+      t,
+      '09_confirm_pin',
+      const SetPinPage(),
+      providers: [
+        BlocProvider<ChildSetupCubit>(create: (_) => setup(created: true)),
+        BlocProvider<SetPinCubit>(create: (_) => pin('2468', confirm: true)),
+      ],
+    ),
+  );
+  testWidgets(
+    '09 who is learning',
+    (t) => shoot(
+      t,
+      '09_whos_learning',
+      const ProfilesPage(),
+      providers: [
+        BlocProvider<StudentsCubit>(
+          create: (_) => StudentsCubit(ListStudents(students))
+            ..emit(
+              const StudentsState(
+                status: StudentsStatus.loaded,
+                students: [DemoStudents.aarav, DemoStudents.anya],
+              ),
             ),
-          ),
-      ),
-    ],
-  ));
-  testWidgets('09 enter pin', (t) => shoot(
-    t,
-    '09_enter_pin',
-    const EnterPinPage(student: DemoStudents.aarav),
-    providers: [
-      ...demoSessionProviders(),
-      BlocProvider<StudentLoginCubit>(
-        create: (_) => StudentLoginCubit(
-          StudentPinLogin(MockAuthRepository(students)),
         ),
-      ),
-    ],
-  ));
+      ],
+    ),
+  );
+  testWidgets(
+    '09 enter pin',
+    (t) => shoot(
+      t,
+      '09_enter_pin',
+      const EnterPinPage(student: DemoStudents.aarav),
+      providers: [
+        ...demoSessionProviders(),
+        BlocProvider<StudentLoginCubit>(
+          create: (_) =>
+              StudentLoginCubit(StudentPinLogin(MockAuthRepository(students))),
+        ),
+      ],
+    ),
+  );
 
   test('interface import kept', () {
     expect(MockChildPreferencesRepository(), isA<ChildPreferencesRepository>());

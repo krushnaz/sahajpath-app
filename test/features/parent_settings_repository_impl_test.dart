@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
+import 'package:sahajpath_app/core/network/api_client.dart';
 import 'package:sahajpath_app/features/parent_settings/data/repositories/parent_settings_repository_impl.dart';
 
 void main() {
@@ -45,4 +47,25 @@ void main() {
       );
     });
   });
+
+  group('ParentSettingsRepositoryImpl.deleteAccount', () {
+    test('sends POST /parents/me/deletion-request', () async {
+      final api = _MockApiClient();
+      when(() => api.post(any()))
+          .thenAnswer((_) async => {'deletionRequestedAt': 'x'});
+      await ParentSettingsRepositoryImpl(api).deleteAccount();
+      verify(() => api.post('/parents/me/deletion-request')).called(1);
+    });
+
+    test('a backend failure reaches the page (no silent success)', () async {
+      final api = _MockApiClient();
+      when(() => api.post(any())).thenThrow(const Failure.unknown('down'));
+      expect(
+        ParentSettingsRepositoryImpl(api).deleteAccount(),
+        throwsA(isA<Failure>()),
+      );
+    });
+  });
 }
+
+class _MockApiClient extends Mock implements ApiClient {}

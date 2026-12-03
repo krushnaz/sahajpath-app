@@ -47,102 +47,118 @@ class _SettingsList extends StatelessWidget {
       reports.reportHour,
       reports.reportMinute,
     );
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+    // The title stays pinned while the settings scroll.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const TabTitle(title: ParentSettingsStrings.settingsTitle),
-        Padding(
-          padding: AppSpacing.pagePadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
             children: [
-              _ParentCard(
-                profile: settings.profile,
-                onTap: () => _editProfile(context, settings.profile),
-              ),
-              const SettingsSectionLabel(ParentSettingsStrings.reports),
-              SettingsGroup(
-                children: [
-                  SettingsRow(
-                    icon: Icons.notifications_none_rounded,
-                    title: ParentSettingsStrings.dailyReport,
-                    subtitle: ParentSettingsStrings.dailyAt(reportTime),
-                    trailing: Switch(
-                      value: reports.dailyEnabled,
-                      onChanged: (v) =>
-                          saveAndReport(context, cubit.setDailyReport(v)),
-                    ),
-                  ),
-                  SettingsRow(
-                    icon: Icons.description_outlined,
-                    title: ParentSettingsStrings.weeklyReport,
-                    subtitle: ParentSettingsStrings.weeklyAt,
-                    trailing: Switch(
-                      value: reports.weeklyEnabled,
-                      onChanged: (v) =>
-                          saveAndReport(context, cubit.setWeeklyReport(v)),
-                    ),
-                  ),
-                  SettingsRow(
-                    icon: Icons.watch_outlined,
-                    title: ParentSettingsStrings.reportTime,
-                    value: reportTime,
-                    onTap: () => showComingNext(context),
-                  ),
-                ],
-              ),
-              const SettingsSectionLabel(ParentSettingsStrings.studySchedule),
-              SettingsGroup(
-                children: [
-                  SettingsRow(
-                    icon: Icons.timer_outlined,
-                    title: ParentSettingsStrings.dailyGoal,
-                    value: ParentSettingsStrings.hours(
-                      settings.schedule.dailyGoalHours,
-                    ),
-                    onTap: () => showComingNext(context),
-                  ),
-                  SettingsRow(
-                    icon: Icons.calendar_month_outlined,
-                    title: ParentSettingsStrings.preferredTime,
-                    value: ParentSettingsStrings.timeOfDay(
-                      settings.schedule.preferredTime,
-                    ),
-                    onTap: () => showComingNext(context),
-                  ),
-                ],
-              ),
-              if (view.children.isNotEmpty) ...[
-                const SettingsSectionLabel(ParentSettingsStrings.children),
-                SettingsGroup(
+              Padding(
+                padding: AppSpacing.pagePadding,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final child in view.children)
-                      SettingsRow(
-                        icon: Icons.person_outline_rounded,
-                        title: child.name,
-                        subtitle: ParentSettingsStrings.childLine(child.grade),
-                        onTap: () =>
-                            context.push(Routes.childProfile(child.id)),
+                    _ParentCard(
+                      profile: settings.profile,
+                      onTap: () => _editProfile(context, settings.profile),
+                    ),
+                    const SettingsSectionLabel(ParentSettingsStrings.reports),
+                    SettingsGroup(
+                      children: [
+                        SettingsRow(
+                          icon: Icons.notifications_none_rounded,
+                          title: ParentSettingsStrings.dailyReport,
+                          subtitle: ParentSettingsStrings.dailyAt(reportTime),
+                          trailing: Switch(
+                            value: reports.dailyEnabled,
+                            onChanged: (v) =>
+                                saveAndReport(context, cubit.setDailyReport(v)),
+                          ),
+                        ),
+                        SettingsRow(
+                          icon: Icons.description_outlined,
+                          title: ParentSettingsStrings.weeklyReport,
+                          subtitle: ParentSettingsStrings.weeklyAt,
+                          trailing: Switch(
+                            value: reports.weeklyEnabled,
+                            onChanged: (v) => saveAndReport(
+                              context,
+                              cubit.setWeeklyReport(v),
+                            ),
+                          ),
+                        ),
+                        SettingsRow(
+                          icon: Icons.watch_outlined,
+                          title: ParentSettingsStrings.reportTime,
+                          value: reportTime,
+                          onTap: () => showComingNext(context),
+                        ),
+                      ],
+                    ),
+                    const SettingsSectionLabel(
+                      ParentSettingsStrings.studySchedule,
+                    ),
+                    SettingsGroup(
+                      children: [
+                        SettingsRow(
+                          icon: Icons.timer_outlined,
+                          title: ParentSettingsStrings.dailyGoal,
+                          value: ParentSettingsStrings.hours(
+                            settings.schedule.dailyGoalHours,
+                          ),
+                          onTap: () => showComingNext(context),
+                        ),
+                        SettingsRow(
+                          icon: Icons.calendar_month_outlined,
+                          title: ParentSettingsStrings.preferredTime,
+                          value: ParentSettingsStrings.timeOfDay(
+                            settings.schedule.preferredTime,
+                          ),
+                          onTap: () => showComingNext(context),
+                        ),
+                      ],
+                    ),
+                    if (view.children.isNotEmpty) ...[
+                      const SettingsSectionLabel(
+                        ParentSettingsStrings.children,
                       ),
+                      SettingsGroup(
+                        children: [
+                          for (final child in view.children)
+                            SettingsRow(
+                              icon: Icons.person_outline_rounded,
+                              title: child.name,
+                              subtitle: ParentSettingsStrings.childLine(
+                                child.grade,
+                              ),
+                              onTap: () =>
+                                  context.push(Routes.childProfile(child.id)),
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SettingsSectionLabel(ParentSettingsStrings.account),
+                    SettingsGroup(
+                      children: [
+                        SettingsRow(
+                          icon: Icons.shield_outlined,
+                          title: ParentSettingsStrings.privacyAndData,
+                          subtitle: ParentSettingsStrings.privacyRowSubtitle,
+                          onTap: () => context.push(Routes.privacy),
+                        ),
+                        SettingsRow(
+                          icon: Icons.logout_rounded,
+                          title: ParentSettingsStrings.signOut,
+                          titleColor: AppColors.danger,
+                          onTap: () => AccountActions.confirmSignOut(context),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-              const SettingsSectionLabel(ParentSettingsStrings.account),
-              SettingsGroup(
-                children: [
-                  SettingsRow(
-                    icon: Icons.shield_outlined,
-                    title: ParentSettingsStrings.privacyAndData,
-                    subtitle: ParentSettingsStrings.privacyRowSubtitle,
-                    onTap: () => context.push(Routes.privacy),
-                  ),
-                  SettingsRow(
-                    icon: Icons.logout_rounded,
-                    title: ParentSettingsStrings.signOut,
-                    titleColor: AppColors.danger,
-                    onTap: () => AccountActions.confirmSignOut(context),
-                  ),
-                ],
               ),
             ],
           ),

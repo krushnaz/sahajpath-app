@@ -88,25 +88,32 @@ class _MessageLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
-        onRefresh: context.read<LearnCubit>().load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-          children: [
-            TabTitle(
-              title: LearnStrings.learn,
-              subtitle: subtitle,
-              trailing: CircleIconButton(
-                icon: Icons.search_rounded,
-                tooltip: LearnStrings.search,
-                onPressed: () => context.push(Routes.learnSearch),
+      child: Column(
+        children: [
+          // Pinned: the title bar never scrolls away.
+          TabTitle(
+            title: LearnStrings.learn,
+            subtitle: subtitle,
+            trailing: CircleIconButton(
+              icon: Icons.search_rounded,
+              tooltip: LearnStrings.search,
+              onPressed: () => context.push(Routes.learnSearch),
+            ),
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: context.read<LearnCubit>().load,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                children: [
+                  Gap.md,
+                  Padding(padding: AppSpacing.pagePadding, child: child),
+                ],
               ),
             ),
-            Gap.md,
-            Padding(padding: AppSpacing.pagePadding, child: child),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -121,59 +128,66 @@ class _OnlineView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       bottom: false,
-      child: RefreshIndicator(
-        onRefresh: context.read<LearnCubit>().load,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-          children: [
-            TabTitle(
-              title: LearnStrings.learn,
-              subtitle: _classLine(overview),
-              trailing: CircleIconButton(
-                icon: Icons.search_rounded,
-                tooltip: LearnStrings.search,
-                onPressed: () => context.push(Routes.learnSearch),
-              ),
+      child: Column(
+        children: [
+          // Pinned: the title bar never scrolls away.
+          TabTitle(
+            title: LearnStrings.learn,
+            subtitle: _classLine(overview),
+            trailing: CircleIconButton(
+              icon: Icons.search_rounded,
+              tooltip: LearnStrings.search,
+              onPressed: () => context.push(Routes.learnSearch),
             ),
-            Padding(
-              padding: AppSpacing.pagePadding,
-              child: GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: AppSpacing.sm,
-                crossAxisSpacing: AppSpacing.sm,
-                childAspectRatio: 1.08,
+          ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: context.read<LearnCubit>().load,
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
                 children: [
-                  for (final subject in overview.subjects)
-                    _SubjectCard(subject: subject),
+                  Padding(
+                    padding: AppSpacing.pagePadding,
+                    child: GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: AppSpacing.sm,
+                      crossAxisSpacing: AppSpacing.sm,
+                      childAspectRatio: 1.08,
+                      children: [
+                        for (final subject in overview.subjects)
+                          _SubjectCard(subject: subject),
+                      ],
+                    ),
+                  ),
+                  if (overview.recentlyWatched.isNotEmpty) ...[
+                    Gap.lg,
+                    const Padding(
+                      padding: AppSpacing.pagePadding,
+                      child: SectionHeader(title: LearnStrings.recentlyWatched),
+                    ),
+                    Gap.sm,
+                    for (final lesson in overview.recentlyWatched)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.page,
+                          0,
+                          AppSpacing.page,
+                          AppSpacing.xs,
+                        ),
+                        child: LessonTile(
+                          lesson: lesson,
+                          subtitle: lesson.watchedLabel ?? LearnStrings.watched,
+                          onTap: () => context.push(Routes.lesson(lesson.id)),
+                        ),
+                      ),
+                  ],
                 ],
               ),
             ),
-            if (overview.recentlyWatched.isNotEmpty) ...[
-              Gap.lg,
-              const Padding(
-                padding: AppSpacing.pagePadding,
-                child: SectionHeader(title: LearnStrings.recentlyWatched),
-              ),
-              Gap.sm,
-              for (final lesson in overview.recentlyWatched)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.page,
-                    0,
-                    AppSpacing.page,
-                    AppSpacing.xs,
-                  ),
-                  child: LessonTile(
-                    lesson: lesson,
-                    subtitle: lesson.watchedLabel ?? LearnStrings.watched,
-                    onTap: () => context.push(Routes.lesson(lesson.id)),
-                  ),
-                ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -279,11 +293,11 @@ class _OfflineView extends StatelessWidget {
             ],
           ),
         ),
+        const TabTitle(title: LearnStrings.learn),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.only(bottom: AppSpacing.xl),
             children: [
-              const TabTitle(title: LearnStrings.learn),
               Padding(
                 padding: AppSpacing.pagePadding,
                 child: AppCard(

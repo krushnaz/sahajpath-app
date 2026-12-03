@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sahajpath_app/core/constants/app_assets.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
@@ -9,6 +8,8 @@ import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/authentication/presentation/widgets/account_actions.dart';
 import 'package:sahajpath_app/features/learn/data/repositories/learn_repository_impl.dart';
 import 'package:sahajpath_app/features/learn/presentation/widgets/learn_widgets.dart';
+import 'package:sahajpath_app/features/profile_selection/presentation/widgets/child_avatar.dart'
+    as avatar;
 import 'package:sahajpath_app/features/student_home/domain/entities/home_overview.dart';
 import 'package:sahajpath_app/features/student_home/presentation/bloc/home_cubit.dart';
 import 'package:sahajpath_app/features/student_home/presentation/student_home_strings.dart';
@@ -28,18 +29,17 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       body: LoadStateView<HomeCubit, HomeView>(
         skeleton: SkeletonLayout.dashboard,
-        builder: (context, view) => RefreshIndicator(
-          onRefresh: context.read<HomeCubit>().load,
-          child: _HomeContent(view: view),
-        ),
+        builder: (context, view) => _HomeContent(view: view),
       ),
     );
   }
 }
 
-/// Demo avatar for a child until profile photos/avatars come from the backend.
-String avatarFor(Student? child) =>
-    child?.id == 'stu_anya' ? AppAssets.avatarAnya : AppAssets.avatarAarav;
+/// The child's avatar: boy/girl artwork from the gender chosen at setup, otherwise the initial
+/// (see [defaultAvatarAsset]).
+Widget avatarFor(Student? child, {double size = 48}) => child == null
+    ? SizedBox.square(dimension: size)
+    : avatar.ChildAvatar(student: child, size: size);
 
 Color toneColor(SubjectTone tone) => switch (tone) {
   SubjectTone.blue => AppColors.primary,
@@ -70,6 +70,29 @@ class _HomeContent extends StatelessWidget {
     final child = context.select<ActiveStudentCubit, Student?>((c) => c.state);
     final overview = view.overview;
     final section = AppSpacing.pagePadding;
+    // The avatar/greeting bar stays pinned; everything below it scrolls (and refreshes).
+    return Column(
+      children: [
+        _HeaderBar(child: child, period: view.period, overview: overview),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: context.read<HomeCubit>().load,
+            child: _HomeScroll(overview: overview, section: section),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeScroll extends StatelessWidget {
+  const _HomeScroll({required this.overview, required this.section});
+
+  final HomeOverview overview;
+  final EdgeInsets section;
+
+  @override
+  Widget build(BuildContext context) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
@@ -87,7 +110,7 @@ class _HomeContent extends StatelessWidget {
             ),
             Column(
               children: [
-                _Header(child: child, period: view.period, overview: overview),
+                _HeaderStats(overview: overview),
                 Padding(
                   padding: section,
                   child: _GoalCard(overview: overview),
@@ -163,11 +186,7 @@ class _HeaderBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return const DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.primary, AppColors.primaryBright],
-        ),
+        gradient: _headerGradient,
         borderRadius: BorderRadius.vertical(
           bottom: Radius.circular(AppRadius.sheet),
         ),
@@ -176,10 +195,15 @@ class _HeaderBackground extends StatelessWidget {
   }
 }
 
-/// Header content on blue: avatar, greeting, name, class/board, quick actions, streak and
-/// today's minutes.
-class _Header extends StatelessWidget {
-  const _Header({
+const _headerGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [AppColors.primary, AppColors.primaryBright],
+);
+
+/// Pinned top bar on blue: avatar, greeting, name, class/board and quick actions.
+class _HeaderBar extends StatelessWidget {
+  const _HeaderBar({
     required this.child,
     required this.period,
     required this.overview,
@@ -194,117 +218,127 @@ class _Header extends StatelessWidget {
     final topInset = MediaQuery.paddingOf(context).top;
     final student = child;
     const onHeader = Colors.white;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.page,
-        topInset + AppSpacing.sm,
-        AppSpacing.xs,
-        AppSpacing.lg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Semantics(
-                button: true,
-                label: StudentHomeStrings.myProfile,
-                child: GestureDetector(
-                  onTap: () => _showAccountSheet(context),
-                  child: Container(
-                    padding: const EdgeInsets.all(2.5),
-                    decoration: const BoxDecoration(
-                      color: onHeader,
-                      shape: BoxShape.circle,
-                    ),
-                    child: AvatarImage(image: avatarFor(student), size: 48),
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: _headerGradient),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          topInset + AppSpacing.sm,
+          AppSpacing.xs,
+          0,
+        ),
+        child: Row(
+          children: [
+            Semantics(
+              button: true,
+              label: StudentHomeStrings.myProfile,
+              child: GestureDetector(
+                onTap: () => _showAccountSheet(context),
+                child: Container(
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: const BoxDecoration(
+                    color: onHeader,
+                    shape: BoxShape.circle,
                   ),
+                  child: avatarFor(student),
                 ),
               ),
-              Gap.sm,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            ),
+            Gap.sm,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    StudentHomeStrings.greeting(period),
+                    style: AppText.caption.copyWith(
+                      color: onHeader.withValues(alpha: 0.85),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    student?.name ?? '',
+                    style: AppText.titleLarge.copyWith(color: onHeader),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (student != null)
                     Text(
-                      StudentHomeStrings.greeting(period),
+                      StudentHomeStrings.classBoardLine(
+                        student.grade,
+                        student.board,
+                      ),
                       style: AppText.caption.copyWith(
                         color: onHeader.withValues(alpha: 0.85),
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    Text(
-                      student?.name ?? '',
-                      style: AppText.titleLarge.copyWith(color: onHeader),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (student != null)
-                      Text(
-                        StudentHomeStrings.classBoardLine(
-                          student.grade,
-                          student.board,
-                        ),
-                        style: AppText.caption.copyWith(
-                          color: onHeader.withValues(alpha: 0.85),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                  ],
-                ),
+                ],
               ),
-              IconButton(
-                tooltip: AccountActions.parentDashboard,
-                onPressed: () => AccountActions.openParentDashboard(context),
-                icon: const Icon(
-                  Icons.family_restroom_rounded,
+            ),
+            IconButton(
+              tooltip: AccountActions.parentDashboard,
+              onPressed: () => AccountActions.openParentDashboard(context),
+              icon: const Icon(Icons.family_restroom_rounded, color: onHeader),
+            ),
+            IconButton(
+              tooltip: StudentHomeStrings.notifications,
+              onPressed: () => context.push(Routes.notifications),
+              icon: Badge(
+                isLabelVisible: overview.unreadNotifications > 0,
+                backgroundColor: AppColors.sun,
+                smallSize: 9,
+                child: const Icon(
+                  Icons.notifications_none_rounded,
                   color: onHeader,
                 ),
               ),
-              IconButton(
-                tooltip: StudentHomeStrings.notifications,
-                onPressed: () => context.push(Routes.notifications),
-                icon: Badge(
-                  isLabelVisible: overview.unreadNotifications > 0,
-                  backgroundColor: AppColors.sun,
-                  smallSize: 9,
-                  child: const Icon(
-                    Icons.notifications_none_rounded,
-                    color: onHeader,
-                  ),
-                ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Streak and today's minutes, on the blue background under the pinned bar.
+class _HeaderStats extends StatelessWidget {
+  const _HeaderStats({required this.overview});
+
+  final HomeOverview overview;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        AppSpacing.md,
+        AppSpacing.page,
+        AppSpacing.lg,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: StudentHomeStrings.streakLabel(overview.streakDays),
+              excludeSemantics: true,
+              child: _HeaderStat(
+                icon: Icons.local_fire_department_rounded,
+                iconColor: AppColors.sun,
+                value: '${overview.streakDays}',
+                label: StudentHomeStrings.dayStreak,
               ),
-            ],
+            ),
           ),
-          Gap.md,
-          Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    label: StudentHomeStrings.streakLabel(overview.streakDays),
-                    excludeSemantics: true,
-                    child: _HeaderStat(
-                      icon: Icons.local_fire_department_rounded,
-                      iconColor: AppColors.sun,
-                      value: '${overview.streakDays}',
-                      label: StudentHomeStrings.dayStreak,
-                    ),
-                  ),
-                ),
-                Gap.xs,
-                Expanded(
-                  child: _HeaderStat(
-                    icon: Icons.timer_outlined,
-                    iconColor: AppColors.headerMint,
-                    value: '${overview.todayMinutes}',
-                    label: StudentHomeStrings.minToday,
-                  ),
-                ),
-              ],
+          Gap.xs,
+          Expanded(
+            child: _HeaderStat(
+              icon: Icons.timer_outlined,
+              iconColor: AppColors.headerMint,
+              value: '${overview.todayMinutes}',
+              label: StudentHomeStrings.minToday,
             ),
           ),
         ],
@@ -1003,7 +1037,7 @@ void _showAccountSheet(BuildContext context) {
             children: [
               Row(
                 children: [
-                  AvatarImage(image: avatarFor(child), size: 48),
+                  avatarFor(child),
                   Gap.sm,
                   Expanded(
                     child: Column(
@@ -1041,6 +1075,13 @@ void _showAccountSheet(BuildContext context) {
                     subtitle: StudentHomeStrings.parentDashboardHint,
                     onTap: () =>
                         run(() => AccountActions.openParentDashboard(context)),
+                  ),
+                  SettingsRow(
+                    icon: Icons.logout_rounded,
+                    title: AccountActions.logOut,
+                    titleColor: AppColors.danger,
+                    onTap: () =>
+                        run(() => AccountActions.confirmSignOut(context)),
                   ),
                 ],
               ),

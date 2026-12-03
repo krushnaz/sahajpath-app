@@ -34,7 +34,10 @@ void main() {
     });
 
     test('mark all read clears unread notifications', () async {
-      expect((await repo.notifications(aarav)).where((n) => !n.read), hasLength(4));
+      expect(
+        (await repo.notifications(aarav)).where((n) => !n.read),
+        hasLength(4),
+      );
       await repo.markAllNotificationsRead(aarav);
       expect((await repo.notifications(aarav)).every((n) => n.read), isTrue);
     });
@@ -59,14 +62,22 @@ void main() {
         c.state,
         isA<InterestsState>()
             .having((s) => s.status, 'status', InterestsStatus.saved)
-            .having((s) => s.settings!.selected.contains('music'), 'music', isTrue)
             .having(
-              (s) => {for (final p in s.settings!.subjects) p.subject: p.feeling},
+              (s) => s.settings!.selected.contains('music'),
+              'music',
+              isTrue,
+            )
+            .having(
+              (s) => {
+                for (final p in s.settings!.subjects) p.subject: p.feeling,
+              },
               'feelings',
               containsPair('Maths', SubjectFeeling.none),
             )
             .having(
-              (s) => {for (final p in s.settings!.subjects) p.subject: p.feeling},
+              (s) => {
+                for (final p in s.settings!.subjects) p.subject: p.feeling,
+              },
               'feelings',
               containsPair('English', SubjectFeeling.love),
             ),
@@ -93,9 +104,8 @@ void main() {
     blocTest<AccountNotificationsCubit, LoadState<List<AccountNotification>>>(
       'mark all read is optimistic and reverts on failure',
       build: () {
-        when(() => repo.markAllNotificationsRead(any())).thenThrow(
-          const Failure.network(),
-        );
+        when(() => repo.markAllNotificationsRead(any()))
+            .thenThrow(const Failure.network());
         return AccountNotificationsCubit(repo, 's1');
       },
       act: (c) async {

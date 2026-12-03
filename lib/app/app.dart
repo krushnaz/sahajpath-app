@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
@@ -67,6 +68,12 @@ class _SahajpathAppState extends State<SahajpathApp> {
             GlobalCupertinoLocalizations.delegate,
           ],
           routerConfig: _router,
+          // Default system bar style for every screen (see AppTheme.systemBars). Without it a
+          // screen keeps the previous screen's style, e.g. white icons on a white page.
+          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: AppTheme.systemBars,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

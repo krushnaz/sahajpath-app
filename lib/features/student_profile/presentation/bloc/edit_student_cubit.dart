@@ -13,6 +13,7 @@ class EditStudentState extends Equatable {
     this.status = EditStudentStatus.loading,
     this.original,
     this.name = '',
+    this.gender,
     this.school = '',
     this.board,
     this.grade,
@@ -28,6 +29,7 @@ class EditStudentState extends Equatable {
   /// The profile as loaded (also the result after a successful save).
   final Student? original;
   final String name;
+  final Gender? gender;
   final String school;
   final String? board;
   final int? grade;
@@ -66,6 +68,7 @@ class EditStudentState extends Equatable {
     final originalInterests = [...o.interests]..sort();
     return StudentUpdate(
       name: trimmedName == o.name ? null : trimmedName,
+      gender: gender == o.gender ? null : gender,
       board: boardChanged ? board : null,
       grade: boardChanged || grade != o.grade ? grade : null,
       language: language == o.language ? null : language,
@@ -92,6 +95,7 @@ class EditStudentState extends Equatable {
     EditStudentStatus? status,
     Student? original,
     String? name,
+    Gender? gender,
     String? school,
     String? board,
     int? grade,
@@ -106,6 +110,7 @@ class EditStudentState extends Equatable {
     status: status ?? this.status,
     original: original ?? this.original,
     name: name ?? this.name,
+    gender: gender ?? this.gender,
     school: school ?? this.school,
     board: board ?? this.board,
     grade: clearGrade ? null : (grade ?? this.grade),
@@ -123,6 +128,7 @@ class EditStudentState extends Equatable {
     status,
     original,
     name,
+    gender,
     school,
     board,
     grade,
@@ -158,6 +164,7 @@ class EditStudentCubit extends Cubit<EditStudentState> {
           status: EditStudentStatus.ready,
           original: student,
           name: student.name,
+          gender: student.gender,
           school: student.school ?? '',
           board: student.board,
           grade: student.grade,
@@ -179,6 +186,7 @@ class EditStudentCubit extends Cubit<EditStudentState> {
   }
 
   void setName(String value) => emit(state.copyWith(name: value));
+  void setGender(Gender value) => emit(state.copyWith(gender: value));
   void setSchool(String value) => emit(state.copyWith(school: value));
   void setLanguage(String code) => emit(state.copyWith(language: code));
   void setGrade(int grade) => emit(state.copyWith(grade: grade));

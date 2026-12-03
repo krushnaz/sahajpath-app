@@ -8,10 +8,12 @@ import 'package:sahajpath_app/features/parent_settings/domain/repositories/paren
 ///   PATCH /parents/me      -> ParentProfile   body { name?, email? ("" clears), language? }
 ///   GET   /consents        -> { items: [{ id, documentVersion, scope, acceptedAt }] }
 ///   GET   /students/:id    -> Student (name, dailyGoalMinutes)
+///   POST  /parents/me/deletion-request -> ParentProfile (records the request; staff finish
+///         deletion within 30 days — the automated workflow is ACC-07, Full phase)
 ///
-/// Report/schedule preferences, chat retention, consent withdrawal and account deletion have
-/// no endpoint yet: preferences stay in memory for the session and the two data-rights actions
-/// fail with `NOT_AVAILABLE` rather than pretending to succeed.
+/// Report/schedule preferences, chat retention and consent withdrawal have no endpoint yet:
+/// preferences stay in memory for the session and consent withdrawal fails with
+/// `NOT_AVAILABLE` rather than pretending to succeed.
 class ParentSettingsRepositoryImpl implements ParentSettingsRepository {
   ParentSettingsRepositoryImpl(this._api);
 
@@ -96,7 +98,9 @@ class ParentSettingsRepositoryImpl implements ParentSettingsRepository {
   Future<ConsentRecord> withdrawConsent() async => throw notAvailable;
 
   @override
-  Future<void> deleteAccount() async => throw notAvailable;
+  Future<void> deleteAccount() async {
+    await _api.post('/parents/me/deletion-request');
+  }
 
   @override
   Future<ChildDetails> childDetails(String studentId) async {

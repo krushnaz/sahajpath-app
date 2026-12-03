@@ -18,6 +18,8 @@ import 'package:sahajpath_app/features/child_setup/presentation/child_setup_stri
 import 'package:sahajpath_app/features/child_setup/presentation/widgets/setup_widgets.dart';
 import 'package:sahajpath_app/features/learn/data/repositories/learn_repository_impl.dart';
 import 'package:sahajpath_app/features/learn/domain/entities/learn_entities.dart';
+import 'package:sahajpath_app/features/profile_selection/presentation/widgets/child_avatar.dart';
+import 'package:sahajpath_app/features/student_profile/domain/entities/student.dart';
 
 const _tilt = 3 * math.pi / 180;
 
@@ -326,6 +328,12 @@ class _ChildSetupPageState extends State<ChildSetupPage> {
           Text(
             ChildSetupStrings.nameHelp,
             style: AppText.caption.copyWith(fontSize: 13),
+          ),
+          Gap.lg,
+          _GenderPicker(
+            name: name,
+            selected: state.gender,
+            onSelect: cubit.setGender,
           ),
         ],
       ),
@@ -650,3 +658,82 @@ IconData _subjectIcon(SetupSubject subject) =>
       SubjectKind.computer => Icons.desktop_windows_outlined,
       _ => Icons.menu_book_outlined,
     };
+
+/// Step 1: boy / girl / prefer not to say, with a live preview of the profile avatar it gives
+/// (boy or girl artwork, or the name's initial).
+class _GenderPicker extends StatelessWidget {
+  const _GenderPicker({
+    required this.name,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final String name;
+  final Gender? selected;
+  final ValueChanged<Gender> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = Student(
+      id: '',
+      name: name.isEmpty ? '?' : name,
+      board: '',
+      grade: 1,
+      language: 'en',
+      gender: selected,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: ChildAvatar(
+                key: ValueKey(selected),
+                student: preview,
+                size: 52,
+              ),
+            ),
+            Gap.sm,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ChildSetupStrings.genderLabel,
+                    style: AppText.labelSmall,
+                  ),
+                  Gap.xxs,
+                  Text(
+                    ChildSetupStrings.genderHelp,
+                    style: AppText.caption.copyWith(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        Gap.sm,
+        // Full width, so even "Prefer not to say" fits on small phones.
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (gender, label, emoji) in const [
+              (Gender.male, ChildSetupStrings.boy, '👦'),
+              (Gender.female, ChildSetupStrings.girl, '👧'),
+              (Gender.other, ChildSetupStrings.preferNotToSay, '🙂'),
+            ])
+              SelectChip(
+                label: label,
+                emoji: emoji,
+                selected: selected == gender,
+                onTap: () => onSelect(gender),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

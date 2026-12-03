@@ -49,107 +49,126 @@ class _TodayPlanView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.paddingOf(context).top;
-    return ListView(
-      padding: EdgeInsets.zero,
+    // The page header stays pinned on its tinted bar; the summary and plan scroll under it.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          decoration: const BoxDecoration(
-            color: AppColors.primarySoft,
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(AppRadius.sheet),
+        ColoredBox(
+          color: AppColors.primarySoft,
+          child: Padding(
+            padding: EdgeInsets.only(top: topInset),
+            child: PageHeader(
+              title: ProgressStrings.todayTitle,
+              subtitle: plan.dateLabel,
             ),
           ),
-          padding: EdgeInsets.only(top: topInset, bottom: AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.zero,
             children: [
-              PageHeader(
-                title: ProgressStrings.todayTitle,
-                subtitle: plan.dateLabel,
-              ),
-              Padding(
-                padding: AppSpacing.pagePadding,
-                child: Row(
+              Container(
+                decoration: const BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(AppRadius.sheet),
+                  ),
+                ),
+                padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    Padding(
+                      padding: AppSpacing.pagePadding,
+                      child: Row(
                         children: [
-                          Text(
-                            ProgressStrings.doneOf(plan.completed, plan.total),
-                            style: AppText.headline,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            ProgressStrings.minutesLeft(
-                              plan.minutesLeft,
-                              plan.goalHours,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ProgressStrings.doneOf(
+                                    plan.completed,
+                                    plan.total,
+                                  ),
+                                  style: AppText.headline,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  ProgressStrings.minutesLeft(
+                                    plan.minutesLeft,
+                                    plan.goalHours,
+                                  ),
+                                  style: AppText.bodySmall,
+                                ),
+                                Gap.sm,
+                                InfoPill(
+                                  label: ProgressStrings.studiedToday(
+                                    ProgressStrings.hoursMinutes(
+                                      plan.studiedToday,
+                                    ),
+                                  ),
+                                  emoji: '⏱️',
+                                  background: AppColors.primary,
+                                  foreground: Colors.white,
+                                ),
+                              ],
                             ),
-                            style: AppText.bodySmall,
                           ),
-                          Gap.sm,
-                          InfoPill(
-                            label: ProgressStrings.studiedToday(
-                              ProgressStrings.hoursMinutes(plan.studiedToday),
-                            ),
-                            emoji: '⏱️',
-                            background: AppColors.primary,
-                            foreground: Colors.white,
+                          ProgressRing(
+                            value: plan.percent / 100,
+                            size: 66,
+                            strokeWidth: 7,
+                            trackColor: AppColors.surface,
+                            label: '${plan.percent}%',
                           ),
                         ],
                       ),
                     ),
-                    ProgressRing(
-                      value: plan.percent / 100,
-                      size: 66,
-                      strokeWidth: 7,
-                      trackColor: AppColors.surface,
-                      label: '${plan.percent}%',
-                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.page,
-            AppSpacing.md,
-            AppSpacing.page,
-            AppSpacing.xl,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final item in plan.items) ...[
-                _PlanTile(item: item, onTap: () => _open(context, item)),
-                Gap.xs,
-              ],
-              if (plan.breakTip != null) ...[
-                Gap.xxs,
-                Callout(
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.timer_outlined,
-                        color: AppColors.warning,
-                        size: 22,
-                      ),
-                      Gap.sm,
-                      Expanded(
-                        child: Text(
-                          plan.breakTip!,
-                          style: AppText.bodySmall.copyWith(
-                            color: AppColors.ink,
-                            fontSize: 14,
-                          ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.md,
+                  AppSpacing.page,
+                  AppSpacing.xl,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final item in plan.items) ...[
+                      _PlanTile(item: item, onTap: () => _open(context, item)),
+                      Gap.xs,
+                    ],
+                    if (plan.breakTip != null) ...[
+                      Gap.xxs,
+                      Callout(
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.timer_outlined,
+                              color: AppColors.warning,
+                              size: 22,
+                            ),
+                            Gap.sm,
+                            Expanded(
+                              child: Text(
+                                plan.breakTip!,
+                                style: AppText.bodySmall.copyWith(
+                                  color: AppColors.ink,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
         ),

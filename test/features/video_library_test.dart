@@ -56,6 +56,27 @@ void main() {
     },
   );
 
+  test('maps the transcript, notes and up-next lessons when the backend sends them', () {
+    final lesson = LessonRepositoryImpl.fromPlayback({
+      ...playback,
+      'transcript': [
+        {'startSec': 0, 'endSec': 5.35, 'text': 'নমস্কার!'},
+        {'startSec': 5.4, 'endSec': 13.2, 'text': 'দ্বিতীয় লাইন'},
+        {'bad': true},
+      ],
+      'notes': ['মূল কথা', 3],
+      'upNext': [
+        {'lessonId': 'l2', 'title': 'পরের পাঠ', 'durationSec': 187},
+        {'title': 'no id'},
+      ],
+    });
+    expect(lesson.transcript.map((l) => l.text), ['নমস্কার!', 'দ্বিতীয় লাইন']);
+    expect(lesson.transcript[1].at, const Duration(milliseconds: 5400));
+    expect(lesson.notes, ['মূল কথা']);
+    expect(lesson.upNext.single.id, 'l2');
+    expect(lesson.upNext.single.duration, const Duration(seconds: 187));
+  });
+
   test('a malformed playback response is a Failure, not a crash', () {
     expect(
       () => LessonRepositoryImpl.fromPlayback({'lessonId': 'l1'}),

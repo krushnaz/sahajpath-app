@@ -95,6 +95,27 @@ void main() {
   );
 
   testWidgets(
+    '"Change" on the code screen lets the parent enter another number',
+    (tester) async {
+      await bootMock(tester);
+      await tester.tap(find.text('Skip'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '9876543210');
+      await tester.tap(find.text('Continue'));
+      await settle(tester);
+      expect(find.text('Code sent to +91 98765 43210'), findsOneWidget);
+
+      await tester.tap(find.text('Change'));
+      await settle(tester);
+      expect(find.text('Mobile number'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '9123456789');
+      await tester.tap(find.text('Continue'));
+      await settle(tester);
+      expect(find.text('Code sent to +91 91234 56789'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'demo mode: parent opens the parent app from the profile chooser',
     (tester) async {
       await bootMock(tester);

@@ -544,7 +544,7 @@ class SeekBar extends StatelessWidget {
   }
 }
 
-/// Floating blue "Ask a doubt" pill.
+/// Floating "Ask AI Tutor" pill: brand-blue gradient with a sparkle, opens the live AI tutor.
 class AskDoubtButton extends StatelessWidget {
   const AskDoubtButton({
     super.key,
@@ -558,39 +558,55 @@ class AskDoubtButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final height = compact ? 52.0 : 60.0;
-    return Material(
-      color: AppColors.primary,
-      shape: const StadiumBorder(),
-      elevation: 0,
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: onPressed,
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.fromLTRB(8, 8, 26, 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: height - 16,
-                height: height - 16,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.sky],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primary.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onPressed,
+          child: Container(
+            height: height,
+            padding: const EdgeInsets.fromLTRB(8, 8, 24, 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: height - 16,
+                  height: height - 16,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.18),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
-                child: const Center(
-                  child: DoubtGlyph(color: Colors.white, size: 20),
+                const SizedBox(width: 12),
+                Text(
+                  LessonStrings.askADoubt,
+                  style: AppText.label.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                LessonStrings.askADoubt,
-                style: AppText.label.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

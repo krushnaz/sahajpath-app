@@ -170,10 +170,17 @@ class LearnRepositoryImpl implements LearnRepository {
               status: ProgressStatus.notStarted,
               subjectName: subjectName,
               chapterNumber: chapterNumber,
+              thumbnailUrl: _thumbnailUrl(lesson['video']),
             ),
             seconds: _int(_map(lesson['video']), 'durationSec'),
           ),
   ];
+
+  static String? _thumbnailUrl(Object? video) {
+    final thumb = video is Map ? video['thumbnail'] : null;
+    final url = thumb is Map ? thumb['url'] : null;
+    return url is String && url.isNotEmpty ? url : null;
+  }
 
   /// 95 → "1:35".
   static String clock(int seconds) =>
@@ -183,6 +190,7 @@ class LearnRepositoryImpl implements LearnRepository {
     'en' => 'English',
     'hi' => 'Hindi',
     'mr' => 'Marathi',
+    'bn' => 'Bengali',
     _ => language,
   };
 

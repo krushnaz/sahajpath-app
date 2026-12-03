@@ -1,5 +1,24 @@
 import 'package:equatable/equatable.dart';
 
+/// Optional child gender chosen by the parent; picks the default avatar. [other] = prefer not
+/// to say (initials avatar). Wire values are the backend's MALE / FEMALE / OTHER.
+enum Gender {
+  male('MALE'),
+  female('FEMALE'),
+  other('OTHER');
+
+  const Gender(this.wire);
+
+  final String wire;
+
+  static Gender? fromWire(Object? value) {
+    for (final g in values) {
+      if (g.wire == value) return g;
+    }
+    return null;
+  }
+}
+
 class Student extends Equatable {
   const Student({
     required this.id,
@@ -8,6 +27,7 @@ class Student extends Equatable {
     required this.grade,
     required this.language,
     this.interests = const [],
+    this.gender,
     this.hasPin = false,
     this.school,
     this.dailyGoalMinutes,
@@ -26,6 +46,9 @@ class Student extends Equatable {
   final String language;
   final List<String> interests;
 
+  /// Null when the parent did not say.
+  final Gender? gender;
+
   /// Whether the parent has set the child's 4-digit PIN (required to open the child app).
   final bool hasPin;
 
@@ -41,6 +64,8 @@ class Student extends Equatable {
     int? grade,
     String? language,
     List<String>? interests,
+    Gender? gender,
+    bool clearGender = false,
     bool? hasPin,
     String? school,
     bool clearSchool = false,
@@ -53,6 +78,7 @@ class Student extends Equatable {
     grade: grade ?? this.grade,
     language: language ?? this.language,
     interests: interests ?? this.interests,
+    gender: clearGender ? null : (gender ?? this.gender),
     hasPin: hasPin ?? this.hasPin,
     school: clearSchool ? null : (school ?? this.school),
     dailyGoalMinutes: clearDailyGoal
@@ -68,6 +94,7 @@ class Student extends Equatable {
     grade,
     language,
     interests,
+    gender,
     hasPin,
     school,
     dailyGoalMinutes,
@@ -82,6 +109,7 @@ class NewStudent extends Equatable {
     required this.grade,
     required this.language,
     required this.interests,
+    this.gender,
   });
 
   final String name;
@@ -89,9 +117,10 @@ class NewStudent extends Equatable {
   final int grade;
   final String language;
   final List<String> interests;
+  final Gender? gender;
 
   @override
-  List<Object?> get props => [name, board, grade, language, interests];
+  List<Object?> get props => [name, board, grade, language, interests, gender];
 }
 
 /// Changes to a child profile (`PATCH /students/:id`). Only non-null fields are sent; an
@@ -104,6 +133,7 @@ class StudentUpdate extends Equatable {
     this.language,
     this.school,
     this.interests,
+    this.gender,
     this.dailyGoalMinutes,
     this.clearDailyGoal = false,
   });
@@ -116,6 +146,7 @@ class StudentUpdate extends Equatable {
   final String? language;
   final String? school;
   final List<String>? interests;
+  final Gender? gender;
 
   /// New daily goal (5-240 min); see [clearDailyGoal] to reset it to the app default.
   final int? dailyGoalMinutes;
@@ -130,6 +161,7 @@ class StudentUpdate extends Equatable {
       language == null &&
       school == null &&
       interests == null &&
+      gender == null &&
       dailyGoalMinutes == null &&
       !clearDailyGoal;
 
@@ -141,6 +173,7 @@ class StudentUpdate extends Equatable {
     language,
     school,
     interests,
+    gender,
     dailyGoalMinutes,
     clearDailyGoal,
   ];

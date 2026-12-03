@@ -34,16 +34,20 @@ void main() {
   final learn = MockLearnRepository();
 
   // ── Meet the tutor (page 10) ────────────────────────────────────────────────
-  testWidgets('10 hello', (t) => shoot(
-    t,
-    '10_tutor_hello',
-    const TutorHelloPage(),
-    providers: demoSessionProviders(),
-  ));
+  testWidgets(
+    '10 hello',
+    (t) => shoot(
+      t,
+      '10_tutor_hello',
+      const TutorHelloPage(),
+      providers: demoSessionProviders(),
+    ),
+  );
 
   testWidgets('10 warm-up intro', (t) async {
     final data = await real(t, () => warmup.subjects(_child.id));
-    final cubit = WarmupIntroCubit(warmup, _child)..emit(LoadState.success(data));
+    final cubit = WarmupIntroCubit(warmup, _child)
+      ..emit(LoadState.success(data));
     await shoot(
       t,
       '10_warmup_intro',

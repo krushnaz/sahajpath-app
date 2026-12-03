@@ -154,6 +154,7 @@ class UpNextLesson extends Equatable {
     required this.title,
     required this.duration,
     required this.posterImage,
+    this.posterUrl,
   });
 
   final String id;
@@ -161,8 +162,11 @@ class UpNextLesson extends Equatable {
   final Duration duration;
   final String posterImage;
 
+  /// Uploaded thumbnail (network), shown over [posterImage].
+  final String? posterUrl;
+
   @override
-  List<Object?> get props => [id, title, duration, posterImage];
+  List<Object?> get props => [id, title, duration, posterImage, posterUrl];
 }
 
 /// Healthy-use limits for today (break reminders and live-voice allowance).

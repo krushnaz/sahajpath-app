@@ -7,7 +7,9 @@ abstract final class AppConfig {
   /// Over Wi-Fi instead: `--dart-define=API_BASE_URL=http://<PC IP>:4000/api/v1`.
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:4000/api/v1',
+    // defaultValue: 'https://api.sahajpathai.com/api/v1',
+        defaultValue: 'http://127.0.0.1:4000/api/v1',
+
   );
 
   /// Demo data mode. When true, every repository is an in-memory mock with the demo family

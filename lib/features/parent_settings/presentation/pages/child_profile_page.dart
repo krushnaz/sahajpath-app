@@ -21,15 +21,68 @@ class ChildProfilePage extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: LoadStateView<ChildProfileCubit, ChildProfileView>(
         skeleton: SkeletonLayout.profile,
-        builder: (context, view) => SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        // Back/edit bar is pinned; the profile hero and sections scroll under it.
+        builder: (context, view) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TopBar(view: view),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Header(view: view),
+                    Padding(
+                      padding: AppSpacing.pagePadding,
+                      child: _Sections(view: view),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Pinned top bar: back and edit, on the header tint (extends behind the status bar).
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.view});
+
+  final ChildProfileView view;
+
+  @override
+  Widget build(BuildContext context) {
+    final student = view.student;
+    return ColoredBox(
+      color: AppColors.headerSky,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.page,
+            AppSpacing.xs,
+            AppSpacing.page,
+            0,
+          ),
+          child: Row(
             children: [
-              _Header(view: view),
-              Padding(
-                padding: AppSpacing.pagePadding,
-                child: _Sections(view: view),
+              const AppBackButton(),
+              const Spacer(),
+              CircleIconButton(
+                key: const ValueKey('child-profile-edit'),
+                icon: Icons.edit_outlined,
+                tooltip: ParentSettingsStrings.editProfile,
+                onPressed: () async {
+                  final cubit = context.read<ChildProfileCubit>();
+                  final saved = await context.push<bool>(
+                    Routes.childProfileEdit(student.id),
+                  );
+                  if ((saved ?? false) && context.mounted) cubit.load();
+                },
               ),
             ],
           ),
@@ -54,57 +107,35 @@ class _Header extends StatelessWidget {
           bottom: Radius.circular(AppRadius.sheet),
         ),
       ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.page,
-            AppSpacing.xs,
-            AppSpacing.page,
-            AppSpacing.xl,
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  const AppBackButton(),
-                  const Spacer(),
-                  CircleIconButton(
-                    key: const ValueKey('child-profile-edit'),
-                    icon: Icons.edit_outlined,
-                    tooltip: ParentSettingsStrings.editProfile,
-                    onPressed: () async {
-                      final cubit = context.read<ChildProfileCubit>();
-                      final saved = await context.push<bool>(
-                        Routes.childProfileEdit(student.id),
-                      );
-                      if ((saved ?? false) && context.mounted) cubit.load();
-                    },
-                  ),
-                ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.page,
+          0,
+          AppSpacing.page,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          children: [
+            // Sits just under the pinned back/edit bar (no upward offset: it would be clipped).
+            ChildAvatar(student: student, size: 80),
+            Gap.xs,
+            Semantics(
+              header: true,
+              child: Text(
+                student.name,
+                style: AppText.headline.copyWith(fontSize: 24),
               ),
-              Transform.translate(
-                offset: const Offset(0, -16),
-                child: ChildAvatar(student: student, size: 80),
+            ),
+            Gap.xxs,
+            Text(
+              ParentSettingsStrings.headerLine(
+                student.grade,
+                student.board,
+                view.details.joinedOn,
               ),
-              Semantics(
-                header: true,
-                child: Text(
-                  student.name,
-                  style: AppText.headline.copyWith(fontSize: 24),
-                ),
-              ),
-              Gap.xxs,
-              Text(
-                ParentSettingsStrings.headerLine(
-                  student.grade,
-                  student.board,
-                  view.details.joinedOn,
-                ),
-                style: AppText.bodySmall,
-              ),
-            ],
-          ),
+              style: AppText.bodySmall,
+            ),
+          ],
         ),
       ),
     );

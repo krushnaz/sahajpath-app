@@ -1,0 +1,16 @@
+SahajPath is a one-to-one AI tutor for school students that teaches from the child's own board, grade and textbook.
+
+Meet Sahaj, your child's personal tutor:
+• Learns along with the school syllabus — lessons follow your board, grade, subject and chapter.
+• Ask a doubt by voice — your child can speak to the tutor and get a patient, simple explanation.
+• Chapter practice — questions with step-by-step help when your child is stuck.
+• Learn in English, Hindi or Marathi.
+• Progress for parents — see what your child learned, time spent and where they need help.
+
+Built for children, controlled by parents:
+• A parent signs up with their mobile number and sets up each child's profile.
+• Each child has their own profile PIN.
+• The tutor stays on the curriculum and is designed to refuse off-topic or unsafe requests.
+• No ads. No chatting with strangers.
+
+SahajPath answers from approved curriculum material only. If something is outside the chapter, Sahaj will say so instead of guessing.

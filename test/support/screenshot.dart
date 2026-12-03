@@ -33,9 +33,7 @@ Future<void> loadAppFonts() async {
     final loader = FontLoader(name);
     for (final file in files) {
       loader.addFont(
-        Future.value(
-          ByteData.sublistView(File(file).readAsBytesSync()),
-        ),
+        Future.value(ByteData.sublistView(File(file).readAsBytesSync())),
       );
     }
     await loader.load();
@@ -108,7 +106,9 @@ Future<void> shoot(
     await tester.pump(const Duration(milliseconds: 300));
   }
   await expectLater(
-    find.byWidgetPredicate((w) => w is MaterialApp || w is MultiBlocProvider).first,
+    find
+        .byWidgetPredicate((w) => w is MaterialApp || w is MultiBlocProvider)
+        .first,
     matchesGoldenFile('goldens/$name.png'),
   );
 }

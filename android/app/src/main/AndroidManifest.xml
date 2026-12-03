@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Talks to the Sahajpath backend API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "Ask a doubt" live tutor: the child talks to the tutor (only while the doubt sheet is open). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <!-- Android 11 and older: route the live tutor's voice to a Bluetooth headset (SCO link). -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <application
         android:label="SahajPath"
         android:name="${applicationName}"

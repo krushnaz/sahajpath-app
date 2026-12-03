@@ -11,6 +11,7 @@ abstract final class DemoStudents {
     grade: 6,
     language: 'en',
     interests: ['Cricket', 'Space', 'Coding'],
+    gender: Gender.male,
     hasPin: true,
   );
   static const anya = Student(
@@ -20,6 +21,7 @@ abstract final class DemoStudents {
     grade: 3,
     language: 'en',
     interests: ['Drawing', 'Music', 'Animals'],
+    gender: Gender.female,
     hasPin: true,
   );
 
@@ -62,6 +64,7 @@ class MockStudentRepository implements StudentRepository {
       grade: student.grade,
       language: student.language,
       interests: student.interests,
+      gender: student.gender,
     );
     _students.add(created);
     return created;
@@ -95,6 +98,7 @@ class MockStudentRepository implements StudentRepository {
       grade: update.grade,
       language: update.language,
       interests: update.interests,
+      gender: update.gender,
       school: school == null || school.isEmpty ? null : school,
       clearSchool: school != null && school.isEmpty,
       dailyGoalMinutes: update.dailyGoalMinutes,

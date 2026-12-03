@@ -20,6 +20,7 @@ void main() {
       Routes.progress,
       Routes.todayPlan,
       Routes.tutorHello,
+      Routes.warmupIntro,
       Routes.startingPoint,
       Routes.lesson('l1'),
       Routes.testResult('t1'),

@@ -56,171 +56,179 @@ class _ChapterView extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: topInset + 196,
-                  child: Stack(
-                    fit: StackFit.expand,
+          // The back / bookmark buttons float above the scrolling content (pinned).
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Image.asset(
-                        AppAssets.lessonReflection,
-                        fit: BoxFit.cover,
-                        alignment: Alignment.topCenter,
-                        excludeFromSemantics: true,
-                      ),
-                      Positioned(
-                        left: AppSpacing.page,
-                        right: AppSpacing.page,
-                        top: topInset + AppSpacing.xs,
-                        child: Row(
+                      SizedBox(
+                        height: topInset + 196,
+                        child: Stack(
+                          fit: StackFit.expand,
                           children: [
-                            const AppBackButton(),
-                            const Spacer(),
-                            CircleIconButton(
-                              icon: Icons.bookmark_border_rounded,
-                              tooltip: LearnStrings.bookmark,
-                              onPressed: () =>
-                                  _snack(context, LearnStrings.bookmarkSoon),
+                            Image.asset(
+                              AppAssets.lessonReflection,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                              excludeFromSemantics: true,
                             ),
                           ],
+                        ),
+                      ),
+                      Transform.translate(
+                        offset: const Offset(0, -AppRadius.sheet),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(AppRadius.sheet),
+                            ),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.page,
+                            AppSpacing.xl,
+                            AppSpacing.page,
+                            0,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Overline(
+                                LearnStrings.chapterOverline(
+                                  chapter.subjectName,
+                                  chapter.number,
+                                ),
+                              ),
+                              Gap.xs,
+                              Semantics(
+                                header: true,
+                                child: Text(
+                                  chapter.title,
+                                  style: AppText.display.copyWith(fontSize: 28),
+                                ),
+                              ),
+                              Gap.xs,
+                              Row(
+                                children: [
+                                  Text(
+                                    LearnStrings.lessonsMinutes(
+                                      chapter.lessons.length,
+                                      chapter.minutes,
+                                    ),
+                                    style: AppText.caption,
+                                  ),
+                                  Gap.sm,
+                                  Expanded(
+                                    child: AppProgressBar(
+                                      value: chapter.progress,
+                                      height: 4,
+                                    ),
+                                  ),
+                                  Gap.sm,
+                                  Text(
+                                    LearnStrings.percent(chapter.progress),
+                                    style: AppText.caption.copyWith(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Gap.md,
+                              if (chapter.lessons.isEmpty) ...[
+                                Text(
+                                  LearnStrings.noLessonVideos,
+                                  style: AppText.body,
+                                ),
+                                Gap.md,
+                              ],
+                              for (final lesson in chapter.lessons) ...[
+                                LessonTile(
+                                  lesson: lesson,
+                                  subtitle: _subtitle(lesson),
+                                  onTap: () =>
+                                      context.push(Routes.lesson(lesson.id)),
+                                ),
+                                Gap.xs,
+                              ],
+                              if (practice != null)
+                                Callout(
+                                  onTap: practice.locked
+                                      ? () => _snack(
+                                          context,
+                                          LearnStrings.practiceLocked(
+                                            practice.unlocksAfterLesson,
+                                          ),
+                                        )
+                                      : () => context.push(
+                                          Routes.testIntro(practice.testId),
+                                        ),
+                                  child: Row(
+                                    children: [
+                                      const IconTile(
+                                        icon: Icons.checklist_rounded,
+                                        color: AppColors.warning,
+                                        background: AppColors.surface,
+                                        size: 44,
+                                      ),
+                                      Gap.sm,
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              LearnStrings.chapterPractice,
+                                              style: AppText.labelSmall,
+                                            ),
+                                            Text(
+                                              LearnStrings.practiceMeta(
+                                                practice.questionCount,
+                                                practice.unlocksAfterLesson,
+                                              ),
+                                              style: AppText.caption,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Icon(
+                                        practice.locked
+                                            ? Icons.lock_outline_rounded
+                                            : Icons.arrow_forward_rounded,
+                                        color: AppColors.textSubtle,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                Transform.translate(
-                  offset: const Offset(0, -AppRadius.sheet),
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(AppRadius.sheet),
-                      ),
+              ),
+              Positioned(
+                left: AppSpacing.page,
+                right: AppSpacing.page,
+                top: topInset + AppSpacing.xs,
+                child: Row(
+                  children: [
+                    const AppBackButton(),
+                    const Spacer(),
+                    CircleIconButton(
+                      icon: Icons.bookmark_border_rounded,
+                      tooltip: LearnStrings.bookmark,
+                      onPressed: () =>
+                          _snack(context, LearnStrings.bookmarkSoon),
                     ),
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.page,
-                      AppSpacing.xl,
-                      AppSpacing.page,
-                      0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Overline(
-                          LearnStrings.chapterOverline(
-                            chapter.subjectName,
-                            chapter.number,
-                          ),
-                        ),
-                        Gap.xs,
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            chapter.title,
-                            style: AppText.display.copyWith(fontSize: 28),
-                          ),
-                        ),
-                        Gap.xs,
-                        Row(
-                          children: [
-                            Text(
-                              LearnStrings.lessonsMinutes(
-                                chapter.lessons.length,
-                                chapter.minutes,
-                              ),
-                              style: AppText.caption,
-                            ),
-                            Gap.sm,
-                            Expanded(
-                              child: AppProgressBar(
-                                value: chapter.progress,
-                                height: 4,
-                              ),
-                            ),
-                            Gap.sm,
-                            Text(
-                              LearnStrings.percent(chapter.progress),
-                              style: AppText.caption.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Gap.md,
-                        if (chapter.lessons.isEmpty) ...[
-                          Text(
-                            LearnStrings.noLessonVideos,
-                            style: AppText.body,
-                          ),
-                          Gap.md,
-                        ],
-                        for (final lesson in chapter.lessons) ...[
-                          LessonTile(
-                            lesson: lesson,
-                            subtitle: _subtitle(lesson),
-                            onTap: () => context.push(Routes.lesson(lesson.id)),
-                          ),
-                          Gap.xs,
-                        ],
-                        if (practice != null)
-                          Callout(
-                            onTap: practice.locked
-                                ? () => _snack(
-                                    context,
-                                    LearnStrings.practiceLocked(
-                                      practice.unlocksAfterLesson,
-                                    ),
-                                  )
-                                : () => context.push(
-                                    Routes.testIntro(practice.testId),
-                                  ),
-                            child: Row(
-                              children: [
-                                const IconTile(
-                                  icon: Icons.checklist_rounded,
-                                  color: AppColors.warning,
-                                  background: AppColors.surface,
-                                  size: 44,
-                                ),
-                                Gap.sm,
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        LearnStrings.chapterPractice,
-                                        style: AppText.labelSmall,
-                                      ),
-                                      Text(
-                                        LearnStrings.practiceMeta(
-                                          practice.questionCount,
-                                          practice.unlocksAfterLesson,
-                                        ),
-                                        style: AppText.caption,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  practice.locked
-                                      ? Icons.lock_outline_rounded
-                                      : Icons.arrow_forward_rounded,
-                                  color: AppColors.textSubtle,
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
         SafeArea(

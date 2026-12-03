@@ -59,7 +59,10 @@ void main() {
       ),
     );
     when(
-      () => r.send(topic: any(named: 'topic'), text: any(named: 'text')),
+      () => r.send(
+        topic: any(named: 'topic'),
+        text: any(named: 'text'),
+      ),
     ).thenThrow(const Failure.network());
     final c = TutorChatCubit(r, now: () => now);
     await c.load();
@@ -87,7 +90,10 @@ void main() {
     expect(h.recent, hasLength(5));
     expect(TutorChatStrings.dayLabel(h.recent.first.askedAt, now), 'Today');
     expect(TutorChatStrings.dayLabel(h.recent.last.askedAt, now), 'Yesterday');
-    expect(TutorChatStrings.source(h.recent.first), 'Science · in video at 04:12');
+    expect(
+      TutorChatStrings.source(h.recent.first),
+      'Science · in video at 04:12',
+    );
     await c.close();
   });
 }

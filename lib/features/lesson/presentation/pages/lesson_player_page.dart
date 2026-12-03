@@ -3,10 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahajpath_app/app/localization/app_localizations.dart';
+import 'package:sahajpath_app/core/di/injection.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/ai_tutor/domain/live_tutor.dart';
+import 'package:sahajpath_app/features/ai_tutor/presentation/live_tutor_cubit.dart';
+import 'package:sahajpath_app/features/ai_tutor/presentation/live_tutor_sheet.dart';
 import 'package:sahajpath_app/features/lesson/presentation/bloc/lesson_cubit.dart';
 import 'package:sahajpath_app/features/lesson/presentation/lesson_strings.dart';
 import 'package:sahajpath_app/features/lesson/presentation/widgets/lesson_details.dart';
@@ -29,6 +33,10 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
   String? _videoUrl;
   bool _videoFailed = false;
 
+  /// The video has shown moving frames; until then the uploaded thumbnail stays on top (the
+  /// paused first frame is usually black).
+  bool _hasPlayed = false;
+
   @override
   void dispose() {
     _video?.removeListener(_onVideoChanged);
@@ -46,6 +54,7 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
       _video?.dispose();
       _videoUrl = source.url;
       _videoFailed = false;
+      _hasPlayed = false;
       final controller = VideoPlayerController.networkUrl(
         Uri.parse(source.url),
       );
@@ -91,6 +100,9 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
       return;
     }
     if (!value.isInitialized) return;
+    if (!_hasPlayed && value.isPlaying && value.position > Duration.zero) {
+      setState(() => _hasPlayed = true);
+    }
     if (value.isCompleted) {
       cubit.onVideoEnded();
     } else if (value.isPlaying) {
@@ -118,18 +130,37 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
         ),
       );
     }
+    final poster = lesson!.posterUrl;
     if (controller != null && controller.value.isInitialized) {
       return ColoredBox(
         color: Colors.black,
-        child: Center(
-          child: AspectRatio(
-            aspectRatio: controller.value.aspectRatio,
-            child: VideoPlayer(controller),
-          ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: AspectRatio(
+                aspectRatio: controller.value.aspectRatio,
+                child: VideoPlayer(controller),
+              ),
+            ),
+            // Thumbnail until playback really starts, then it fades away.
+            if (poster != null)
+              IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _hasPlayed ? 0 : 1,
+                  duration: const Duration(milliseconds: 250),
+                  child: Image.network(
+                    poster,
+                    fit: BoxFit.cover,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+          ],
         ),
       );
     }
-    final poster = lesson!.posterUrl;
     return ColoredBox(
       color: Colors.black,
       child: Stack(
@@ -190,6 +221,9 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
       case LessonPanel.dailyLimit:
         cubit.closeDailyLimit();
         return true;
+      case LessonPanel.live:
+        cubit.closeLive();
+        return true;
       case LessonPanel.quickCheck || LessonPanel.none:
         return false;
     }
@@ -245,7 +279,8 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
             if (!didPop) _handleBack(state);
           },
           child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: SystemUiOverlayStyle.light,
+            // The video sits under the status bar: white icons there, normal nav bar below.
+            value: AppTheme.systemBarsOnDark,
             child: state.fullscreen
                 ? _fullscreen(state, cubit)
                 : _portrait(context, state, cubit),
@@ -278,20 +313,26 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
     final media = MediaQuery.of(context);
     final playerHeight = media.padding.top + playerHeightFor(media.size.width);
     final sheetMax = media.size.height - playerHeight + 12;
+    final live = state.panel == LessonPanel.live;
     final scrimOverPlayer =
+        live ||
         state.panel == LessonPanel.dailyLimit ||
         state.breakStatus != BreakStatus.none;
 
-    Widget? sheet = switch (state.panel) {
-      LessonPanel.none => null,
-      LessonPanel.ask => AskDoubtSheet(state: state),
-      LessonPanel.answer => AnswerSheet(state: state),
-      LessonPanel.quickCheck => QuickCheckSheet(state: state),
-      LessonPanel.dailyLimit => DailyLimitSheet(
-        state: state,
-        onAskParent: () => _showMessage(LessonStrings.askParentSent),
-      ),
-    };
+    // The live tutor draws its own sheet at a fixed 85% of the screen so the face is large.
+    Widget? sheet = live
+        ? null
+        : switch (state.panel) {
+            LessonPanel.none => null,
+            LessonPanel.ask => AskDoubtSheet(state: state),
+            LessonPanel.answer => AnswerSheet(state: state),
+            LessonPanel.quickCheck => QuickCheckSheet(state: state),
+            LessonPanel.dailyLimit => DailyLimitSheet(
+              state: state,
+              onAskParent: () => _showMessage(LessonStrings.askParentSent),
+            ),
+            LessonPanel.live => null,
+          };
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -326,7 +367,7 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
               bottom: media.padding.bottom + AppSpacing.md,
               child: AskDoubtButton(onPressed: cubit.openAsk),
             ),
-          if (sheet != null || state.breakStatus != BreakStatus.none)
+          if (sheet != null || live || state.breakStatus != BreakStatus.none)
             Positioned.fill(
               top: scrimOverPlayer ? 0 : playerHeight,
               child: GestureDetector(
@@ -338,6 +379,33 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
             Align(
               alignment: Alignment.bottomCenter,
               child: LessonSheet(maxHeight: sheetMax, child: sheet),
+            ),
+          if (live)
+            Positioned.fill(
+              child: LayoutBuilder(
+                // 85% of the screen, or less when the keyboard leaves less room.
+                builder: (context, box) => Align(
+                  alignment: Alignment.bottomCenter,
+                  child: SizedBox(
+                    height: (media.size.height * 0.85).clamp(
+                      0.0,
+                      box.maxHeight - media.padding.top,
+                    ),
+                    child: BlocProvider(
+                      create: (_) => sl<LiveTutorCubit>(
+                        param1: LiveTutorTarget.lesson(
+                          state.lesson!.id,
+                          state.position,
+                        ),
+                      ),
+                      child: LiveTutorSheet(
+                        onFinished: cubit.finishLive,
+                        onTypeInstead: cubit.typeInsteadOfLive,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           if (state.breakStatus != BreakStatus.none)
             Center(child: BreakDialog(state: state)),
