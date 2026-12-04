@@ -139,7 +139,15 @@ class _Body extends StatelessWidget {
                   Gap.xs,
                   Expanded(
                     child: FilledButton(
-                      onPressed: () => context.push(Routes.deleteAccount),
+                      // A requested deletion returns to Settings, which shows the banner.
+                      onPressed: () async {
+                        final requested = await context.push<bool>(
+                          Routes.deleteAccount,
+                        );
+                        if ((requested ?? false) && context.mounted) {
+                          context.pop(true);
+                        }
+                      },
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.danger,
                         minimumSize: const Size(0, 40),

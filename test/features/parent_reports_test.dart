@@ -11,7 +11,7 @@ void main() {
   test('overview loads the latest week and daily rows', () async {
     final cubit = ReportsOverviewCubit(repo);
     await cubit.load();
-    final data = cubit.state.data!;
+    final data = cubit.state.data!.overview;
     expect(
       ParentReportsStrings.weekBannerLine(data.latestWeek!),
       '16–22 Nov · 14 h 10 m · avg 76%',

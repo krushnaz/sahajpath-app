@@ -31,6 +31,7 @@ void registerAuthenticationFeature(GetIt sl, {required bool useMock}) {
         restoreSession: sl(),
         signOut: sl(),
         endChildSession: sl(),
+        pushTokens: sl(),
       ),
     )
     ..registerFactory(() => OtpLoginCubit(requestOtp: sl(), verifyOtp: sl()))

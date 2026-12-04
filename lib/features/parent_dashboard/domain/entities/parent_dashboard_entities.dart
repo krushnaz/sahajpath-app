@@ -280,7 +280,9 @@ class DailyReport extends Equatable {
   final int studiedMinutes;
   final int goalMinutes;
   final int? quizScorePercent;
-  final int doubts;
+
+  /// Null when the source has no doubt count (shown as "—").
+  final int? doubts;
   final List<LearntItem> learnt;
 
   /// "Tonight's tip" — written by the tutor from today's learning.
@@ -303,7 +305,15 @@ class DailyReport extends Equatable {
 
 enum AlertCategory { study, scores }
 
-enum AlertKind { lowScore, missedDay, upcomingTest, weeklyReport }
+/// [homework] and [other] come only from the Full Step 5 inbox (`GET /me/notifications`).
+enum AlertKind {
+  lowScore,
+  missedDay,
+  upcomingTest,
+  weeklyReport,
+  homework,
+  other,
+}
 
 class ParentAlert extends Equatable {
   const ParentAlert({
@@ -317,6 +327,7 @@ class ParentAlert extends Equatable {
     required this.actionLabel,
     this.targetId,
     this.read = false,
+    this.route,
   });
 
   final String id;
@@ -332,6 +343,10 @@ class ParentAlert extends Equatable {
   final String? targetId;
   final bool read;
 
+  /// Server route of an inbox notification (Full Step 5); null for demo alerts. When set, the
+  /// action marks the item read and opens `notificationTarget(route)`.
+  final String? route;
+
   ParentAlert markRead() => ParentAlert(
     id: id,
     kind: kind,
@@ -343,6 +358,7 @@ class ParentAlert extends Equatable {
     actionLabel: actionLabel,
     targetId: targetId,
     read: true,
+    route: route,
   );
 
   @override
@@ -357,6 +373,7 @@ class ParentAlert extends Equatable {
     actionLabel,
     targetId,
     read,
+    route,
   ];
 }
 
@@ -369,6 +386,7 @@ class EveningSummary extends Equatable {
     required this.body,
     required this.secondaryTitle,
     required this.secondaryTime,
+    this.reportId,
   });
 
   final DateTime sentAt;
@@ -378,6 +396,9 @@ class EveningSummary extends Equatable {
   final String secondaryTitle;
   final String secondaryTime;
 
+  /// Stored DAILY report (Full Step 6) "View report" opens; null = the computed daily view.
+  final String? reportId;
+
   @override
   List<Object?> get props => [
     sentAt,
@@ -386,5 +407,6 @@ class EveningSummary extends Equatable {
     body,
     secondaryTitle,
     secondaryTime,
+    reportId,
   ];
 }

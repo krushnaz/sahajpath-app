@@ -7,6 +7,8 @@ import 'package:sahajpath_app/app/shells/app_shells.dart';
 import 'package:sahajpath_app/core/routing/back_navigation.dart';
 import 'package:sahajpath_app/core/routing/navigator_keys.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
+import 'package:sahajpath_app/features/assignments/assignments_routes.dart';
+import 'package:sahajpath_app/features/digital_blackboard/digital_blackboard_routes.dart';
 import 'package:sahajpath_app/features/authentication/authentication_routes.dart';
 import 'package:sahajpath_app/features/authentication/presentation/bloc/session_cubit.dart';
 import 'package:sahajpath_app/features/child_setup/child_setup_routes.dart';
@@ -15,6 +17,7 @@ import 'package:sahajpath_app/features/lesson/lesson_routes.dart';
 import 'package:sahajpath_app/features/onboarding/onboarding_routes.dart';
 import 'package:sahajpath_app/features/onboarding/presentation/bloc/intro_cubit.dart';
 import 'package:sahajpath_app/features/parent_dashboard/parent_dashboard_routes.dart';
+import 'package:sahajpath_app/features/parent_payments/parent_payments_routes.dart';
 import 'package:sahajpath_app/features/parent_reports/parent_reports_routes.dart';
 import 'package:sahajpath_app/features/parent_settings/parent_settings_routes.dart';
 import 'package:sahajpath_app/features/practice/practice_routes.dart';
@@ -133,8 +136,10 @@ List<RouteBase> _appRoutes() => [
   ...lessonRoutes(),
   ...practiceRoutes(),
   ...progressRoutes(),
+  ...homeworkRoutes(),
   ...tutorChatRoutes(),
   ...studentAccountRoutes(),
+  ...digitalBlackboardRoutes(),
   ...studentProfileRoutes(),
 
   // Parent app with bottom navigation.
@@ -150,4 +155,6 @@ List<RouteBase> _appRoutes() => [
   ...parentDashboardRoutes(),
   ...parentReportsRoutes(),
   ...parentSettingsRoutes(),
+  ...parentHomeworkRoutes(),
+  ...parentPaymentsRoutes(),
 ];

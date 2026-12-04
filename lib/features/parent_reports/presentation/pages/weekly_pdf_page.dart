@@ -19,51 +19,66 @@ class WeeklyPdfPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return LoadStateView<WeeklyReportCubit, WeeklyReport>(
       skeleton: SkeletonLayout.detail,
-      builder: (context, report) => AppPage(
-        background: AppColors.surfaceMuted,
-        header: PageHeader(
-          title: report.pdfFileName,
-          subtitle: ParentReportsStrings.pdfMeta(report),
-          trailing: IconButton(
-            tooltip: ParentReportsStrings.moreOptions,
-            icon: const Icon(Icons.more_horiz_rounded),
-            onPressed: () => showServerPendingMessage(context),
-          ),
-        ),
-        bottom: Row(
-          children: [
-            Expanded(
-              child: SecondaryButton(
-                label: ParentReportsStrings.share,
-                leading: const Icon(Icons.share_outlined, size: 20),
-                onPressed: () => showServerPendingMessage(context),
+      // No server PDF yet (Step 6): say so instead of drawing a stand-in.
+      builder: (context, report) => !report.pdfAvailable
+          ? AppPage(
+              header: PageHeader(title: report.pdfFileName),
+              children: const [
+                Gap.xl,
+                EmptyView(
+                  icon: Icons.picture_as_pdf_outlined,
+                  title: ParentReportsStrings.pdfComingSoon,
+                  body: ParentReportsStrings.serverPending,
+                ),
+              ],
+            )
+          : AppPage(
+              background: AppColors.surfaceMuted,
+              header: PageHeader(
+                title: report.pdfFileName,
+                subtitle: ParentReportsStrings.pdfMeta(report),
+                trailing: IconButton(
+                  tooltip: ParentReportsStrings.moreOptions,
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  onPressed: () => showServerPendingMessage(context),
+                ),
               ),
-            ),
-            Gap.sm,
-            Expanded(
-              child: CompactFilledButton(
-                label: ParentReportsStrings.download,
-                icon: Icons.download_rounded,
-                height: AppSizes.buttonHeight,
-                onPressed: () => showServerPendingMessage(context),
+              bottom: Row(
+                children: [
+                  Expanded(
+                    child: SecondaryButton(
+                      label: ParentReportsStrings.share,
+                      leading: const Icon(Icons.share_outlined, size: 20),
+                      onPressed: () => showServerPendingMessage(context),
+                    ),
+                  ),
+                  Gap.sm,
+                  Expanded(
+                    child: CompactFilledButton(
+                      label: ParentReportsStrings.download,
+                      icon: Icons.download_rounded,
+                      height: AppSizes.buttonHeight,
+                      onPressed: () => showServerPendingMessage(context),
+                    ),
+                  ),
+                ],
               ),
+              children: [
+                Gap.xs,
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: _PdfFirstPage(report: report),
+                ),
+                Gap.md,
+                Text(
+                  ParentReportsStrings.pager(1, report.pdfPageCount),
+                  textAlign: TextAlign.center,
+                  style: AppText.caption.copyWith(color: AppColors.inkSoft),
+                ),
+              ],
             ),
-          ],
-        ),
-        children: [
-          Gap.xs,
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-            child: _PdfFirstPage(report: report),
-          ),
-          Gap.md,
-          Text(
-            ParentReportsStrings.pager(1, report.pdfPageCount),
-            textAlign: TextAlign.center,
-            style: AppText.caption.copyWith(color: AppColors.inkSoft),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -116,7 +131,7 @@ class _PdfFirstPage extends StatelessWidget {
               ),
               Gap.xs,
               _PdfStat(
-                value: '${report.avgScorePercent}%',
+                value: ParentReportsStrings.percent(report.avgScorePercent),
                 label: ParentReportsStrings.avgScoreLabel,
               ),
               Gap.xs,

@@ -8,6 +8,11 @@ abstract interface class StudentAccountRepository {
   Future<AchievementsOverview> achievements(String studentId);
   Future<InterestsSettings> interests(String studentId);
   Future<void> saveInterests(String studentId, InterestsSettings settings);
+
+  /// The signed-in child's inbox, newest first (real: `GET /me/notifications`, first 50).
   Future<List<AccountNotification>> notifications(String studentId);
   Future<void> markAllNotificationsRead(String studentId);
+
+  /// Marks one notification read (when the child opens it).
+  Future<void> markNotificationRead(String studentId, String id);
 }

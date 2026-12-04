@@ -119,7 +119,9 @@ class _Preview extends StatelessWidget {
                               label: ParentDashboardStrings.viewReport,
                               tonal: true,
                               onPressed: () => context.push(
-                                '${Routes.dailyReport(date)}?child=${summary.studentId}',
+                                summary.reportId != null
+                                    ? Routes.storedReport(summary.reportId!)
+                                    : '${Routes.dailyReport(date)}?child=${summary.studentId}',
                               ),
                             ),
                             Gap.xs,

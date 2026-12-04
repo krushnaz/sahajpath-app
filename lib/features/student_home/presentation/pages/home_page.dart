@@ -5,6 +5,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/assignments/presentation/widgets/homework_home_section.dart';
 import 'package:sahajpath_app/features/authentication/presentation/widgets/account_actions.dart';
 import 'package:sahajpath_app/features/learn/data/repositories/learn_repository_impl.dart';
 import 'package:sahajpath_app/features/learn/presentation/widgets/learn_widgets.dart';
@@ -136,10 +137,23 @@ class _HomeScroll extends StatelessWidget {
               else
                 const _StartLearningCard(),
               Gap.xl,
+              if (overview.upNext != null) ...[
+                _UpNextCard(next: overview.upNext!),
+                Gap.xl,
+              ],
               if (overview.plan.items.isNotEmpty) ...[
                 _PlanCard(plan: overview.plan),
                 Gap.xl,
               ],
+              // Open homework (Full Step 3); hidden when there is none.
+              if (context.select<ActiveStudentCubit, String?>(
+                    (c) => c.state?.id,
+                  )
+                  case final studentId?)
+                HomeworkHomeSection(
+                  studentId: studentId,
+                  reloadSignal: identityHashCode(overview),
+                ),
               SectionHeader(
                 title: StudentHomeStrings.yourSubjects,
                 actionLabel: StudentHomeStrings.all,
@@ -690,14 +704,26 @@ class _PlanCard extends StatelessWidget {
                     const Overline(StudentHomeStrings.todaysPlan),
                     Gap.xxs,
                     Text(
-                      StudentHomeStrings.doneOf(plan.done, plan.items.length),
+                      plan.goalMinutes != null
+                          ? StudentHomeStrings.minutesDoneOf(
+                              plan.doneMinutes,
+                              plan.goalMinutes!,
+                            )
+                          : StudentHomeStrings.doneOf(
+                              plan.done,
+                              plan.items.length,
+                            ),
                       style: AppText.title,
                     ),
                     Text(
-                      StudentHomeStrings.planMeta(
-                        plan.minutesLeft,
-                        plan.goalHours,
-                      ),
+                      plan.goalHours > 0
+                          ? StudentHomeStrings.planMeta(
+                              plan.minutesLeft,
+                              plan.goalHours,
+                            )
+                          : StudentHomeStrings.minutesLeftToday(
+                              plan.minutesLeft,
+                            ),
                       style: AppText.caption,
                     ),
                   ],
@@ -761,28 +787,45 @@ class _PlanRow extends StatelessWidget {
       ),
       PlanItemStatus.due || PlanItemStatus.upcoming => (
         const Icon(Icons.watch_outlined, color: AppColors.textSubtle, size: 20),
-        item.dueLabel == null ? '' : StudentHomeStrings.due(item.dueLabel!),
-        AppColors.warningText,
+        item.dueLabel != null
+            ? StudentHomeStrings.due(item.dueLabel!)
+            : item.minutes != null && item.minutes! > 0
+            ? StudentHomeStrings.minutes(item.minutes!)
+            : '',
+        item.dueLabel != null ? AppColors.warningText : AppColors.textSubtle,
       ),
     };
     final done = item.status == PlanItemStatus.done;
-    return Padding(
+    final reason = item.reason;
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
           icon,
           Gap.sm,
           Expanded(
-            child: Text(
-              '$kind · ${item.title}',
-              style: AppText.labelSmall.copyWith(
-                fontWeight: FontWeight.w500,
-                color: done ? AppColors.textMuted : AppColors.ink,
-                decoration: done ? TextDecoration.lineThrough : null,
-                decorationColor: AppColors.textDisabled,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$kind · ${item.title}',
+                  style: AppText.labelSmall.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: done ? AppColors.textMuted : AppColors.ink,
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    decorationColor: AppColors.textDisabled,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (reason != null && reason.isNotEmpty)
+                  Text(
+                    reason,
+                    style: AppText.caption,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
             ),
           ),
           Gap.xs,
@@ -792,6 +835,114 @@ class _PlanRow extends StatelessWidget {
               color: statusColor,
               fontWeight: FontWeight.w600,
             ),
+          ),
+        ],
+      ),
+    );
+    // Rows with a target open it; others fall through to the card (today's plan screen).
+    if (!item.hasTarget) return row;
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => _openTarget(
+        context,
+        lessonId: item.lessonId,
+        practiceSetId: item.practiceSetId,
+      ),
+      child: row,
+    );
+  }
+}
+
+/// Opens a tutor suggestion: a practice set wins over a lesson.
+void _openTarget(
+  BuildContext context, {
+  String? lessonId,
+  String? practiceSetId,
+}) {
+  if (practiceSetId != null) {
+    context.push(Routes.testIntro(practiceSetId));
+  } else if (lessonId != null) {
+    context.push(Routes.lesson(lessonId));
+  }
+}
+
+/// The tutor's top suggestion with its reason ("Time to revise Fractions").
+class _UpNextCard extends StatelessWidget {
+  const _UpNextCard({required this.next});
+
+  final UpNext next;
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => _openTarget(
+      context,
+      lessonId: next.lessonId,
+      practiceSetId: next.practiceSetId,
+    );
+    final style = SubjectStyle.of(
+      LearnRepositoryImpl.subjectKind(next.subject, null),
+    );
+    final icon = switch (next.kind) {
+      UpNextKind.revision => Icons.history_rounded,
+      UpNextKind.remedial => Icons.bolt_rounded,
+      UpNextKind.continueLesson || UpNextKind.nextTopic =>
+        next.practiceSetId != null
+            ? Icons.checklist_rounded
+            : Icons.play_arrow_rounded,
+    };
+    final meta = StudentHomeStrings.upNextMeta(next.subject, next.minutes);
+    return AppCard(
+      radius: AppRadius.xl,
+      onTap: open,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Overline(StudentHomeStrings.upNext),
+          Gap.xs,
+          Row(
+            children: [
+              IconTile(
+                icon: icon,
+                color: style.color,
+                background: style.tint,
+                size: 44,
+              ),
+              Gap.sm,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      next.topic,
+                      style: AppText.labelSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (meta.isNotEmpty)
+                      Text(
+                        meta,
+                        style: AppText.caption,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (next.reason.isNotEmpty) ...[
+                      Gap.xxs,
+                      Text(
+                        next.reason,
+                        style: AppText.caption.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Gap.xs,
+              PillButton(label: StudentHomeStrings.start, onPressed: open),
+            ],
           ),
         ],
       ),

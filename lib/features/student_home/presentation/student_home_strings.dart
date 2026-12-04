@@ -67,4 +67,14 @@ abstract final class StudentHomeStrings {
     if (minutes > 0) '$minutes min',
   ].join(' · ');
   static const start = 'Start';
+
+  // Full Step 2: plan and up next from the tutor (reasons are the server's English text).
+  static const upNext = 'Up next';
+  static String minutesDoneOf(int done, int goal) => '$done of $goal min done';
+  static String minutesLeftToday(int minutes) => '$minutes min left today';
+  static String minutes(int minutes) => '$minutes min';
+  static String upNextMeta(String subject, int minutes) => [
+    if (subject.isNotEmpty) subject,
+    if (minutes > 0) '$minutes min',
+  ].join(' · ');
 }

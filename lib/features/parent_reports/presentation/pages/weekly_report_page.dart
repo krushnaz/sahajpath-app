@@ -9,7 +9,8 @@ import 'package:sahajpath_app/features/parent_reports/presentation/bloc/reports_
 import 'package:sahajpath_app/features/parent_reports/presentation/parent_reports_strings.dart';
 import 'package:sahajpath_app/features/parent_reports/presentation/widgets/report_widgets.dart';
 
-/// "Aarav's week": study time chart, test scores and concepts to revise.
+/// "Aarav's week" from the live weekly view (Step 1): study time chart, test scores and
+/// concepts to revise.
 class WeeklyReportPage extends StatelessWidget {
   const WeeklyReportPage({super.key});
 
@@ -17,38 +18,73 @@ class WeeklyReportPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return LoadStateView<WeeklyReportCubit, WeeklyReport>(
       skeleton: SkeletonLayout.detail,
-      builder: (context, report) => AppPage(
-        topTint: AppColors.headerMint,
-        topTintHeight: 110,
-        header: PageHeader(
-          title: ParentReportsStrings.weekTitle(report.childName),
-          subtitle: ParentReportsStrings.weekSubtitle(report),
-        ),
-        bottom: Row(
-          children: [
-            CircleIconButton(
-              icon: Icons.share_outlined,
-              tooltip: ParentReportsStrings.share,
-              size: 52,
-              onPressed: () => showServerPendingMessage(context),
-            ),
-            Gap.sm,
-            CompactFilledButton(
-              label: ParentReportsStrings.downloadPdf,
-              icon: Icons.download_rounded,
-              height: AppSizes.buttonHeight,
-              onPressed: () => context.push(Routes.weeklyPdf(report.id)),
-            ),
-          ],
-        ),
+      builder: (context, report) => WeeklyReportView(
+        report: report,
+        onDownload: report.pdfAvailable
+            ? () => context.push(Routes.weeklyPdf(report.id))
+            : () => showServerPendingMessage(context),
+      ),
+    );
+  }
+}
+
+/// The weekly report layout, fed either by the live view or by a stored WEEKLY report
+/// ([stored] adds the tip, homework and topics that need support).
+class WeeklyReportView extends StatelessWidget {
+  const WeeklyReportView({
+    super.key,
+    required this.report,
+    required this.onDownload,
+    this.stored,
+  });
+
+  final WeeklyReport report;
+  final VoidCallback onDownload;
+  final StoredReport? stored;
+
+  @override
+  Widget build(BuildContext context) {
+    final stored = this.stored;
+    return AppPage(
+      topTint: AppColors.headerMint,
+      topTintHeight: 110,
+      header: PageHeader(
+        title: ParentReportsStrings.weekTitle(report.childName),
+        subtitle: ParentReportsStrings.weekSubtitle(report),
+      ),
+      bottom: Row(
         children: [
-          _StudyTimeCard(report: report),
+          CircleIconButton(
+            icon: Icons.share_outlined,
+            tooltip: ParentReportsStrings.share,
+            size: 52,
+            onPressed: () => showServerPendingMessage(context),
+          ),
           Gap.sm,
-          _ScoresCard(report: report),
-          Gap.sm,
-          _ConceptsCard(report: report),
+          CompactFilledButton(
+            label: ParentReportsStrings.downloadPdf,
+            icon: Icons.download_rounded,
+            height: AppSizes.buttonHeight,
+            onPressed: onDownload,
+          ),
         ],
       ),
+      children: [
+        _StudyTimeCard(report: report),
+        Gap.sm,
+        _ScoresCard(report: report),
+        Gap.sm,
+        _ConceptsCard(report: report),
+        if (stored != null) ...[
+          Gap.sm,
+          ReportHomeworkCard(homework: stored.homework),
+          if (stored.weakTopics.isNotEmpty) ...[
+            Gap.sm,
+            ReportTopicsCard(topics: stored.weakTopics),
+          ],
+          if (stored.tip.isNotEmpty) ...[Gap.sm, ReportTipCallout(stored.tip)],
+        ],
+      ],
     );
   }
 }
@@ -121,7 +157,7 @@ class _ScoresCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final up = report.scoreChangePercent >= 0;
+    final up = (report.scoreChangePercent ?? 0) >= 0;
     final trendColor = up ? AppColors.successDark : AppColors.danger;
     return AppCard(
       child: Column(

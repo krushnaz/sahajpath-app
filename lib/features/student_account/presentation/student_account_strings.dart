@@ -20,6 +20,19 @@ abstract final class StudentAccountStrings {
   static const parentAreaSub = 'For grown-ups — reports and settings';
   static const settingNotReady = 'You can change this in the next build.';
 
+  /// "Class 6 · CBSE · English medium".
+  static String classLine(int grade, String board, String medium) =>
+      'Class $grade · $board · $medium medium';
+
+  /// "1 hour", "3 hours", "45 min", "1 h 30 min".
+  static String goalValue(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (h == 0) return '$m min';
+    if (m == 0) return h == 1 ? '1 hour' : '$h hours';
+    return '$h h $m min';
+  }
+
   static const interestsSub = 'Your tutor uses these in examples';
   static const subjects = 'Subjects';
   static const love = 'Love';

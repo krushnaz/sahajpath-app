@@ -117,6 +117,15 @@ abstract final class PracticeStrings {
   static const submitConfirm = 'Submit';
   static const timeUp = 'Time’s up — submitting your answers.';
 
+  // Timed test refused by the server (Full Step 3).
+  static const timeUpTitle = 'Time’s up for this test';
+  static const notStartedTitle = 'This test needs a fresh start';
+  static const startAgainBody =
+      'Your answers could not be sent in time. Start the test again to try once more — '
+      'you will get the full time.';
+  static const startAgain = 'Start again';
+  static const backToPractice = 'Back';
+
   // Checking.
   static const checkingA = 'Checking your\n';
   static const checkingB = 'answers';
@@ -173,6 +182,18 @@ abstract final class PracticeStrings {
   static const correct = 'Correct';
   static const partlyCorrect = 'Partly correct';
   static const notCorrect = 'Not correct';
+
+  // AI marking of written answers (Full Step 3).
+  static const checkedByAiTutor = 'Checked by your AI tutor';
+  static const aiMarkedNote =
+      'Your AI tutor checked your written answers. Open an answer to see what it said.';
+  static const tutorSays = 'What your tutor says';
+  static const tutorChecked = 'What your tutor checked';
+  static const thingsToFix = 'Things to fix';
+  static const aiMarkedReview =
+      'Marked by your AI tutor. If something looks wrong, ask your tutor why.';
+  static String criterionLabel(String criterion, bool met) =>
+      '${met ? 'Done' : 'Missing'}: $criterion';
 
   static String score(num value) =>
       value == value.roundToDouble() ? '${value.toInt()}' : '$value';

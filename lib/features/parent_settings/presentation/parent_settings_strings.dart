@@ -41,11 +41,58 @@ abstract final class ParentSettingsStrings {
   static const saveFailed =
       'Could not save. Check your connection and try again.';
 
-  static String timeOfDay(StudyTimeOfDay t) => switch (t) {
-    StudyTimeOfDay.morning => 'Morning',
-    StudyTimeOfDay.afternoon => 'Afternoon',
-    StudyTimeOfDay.evening => 'Evening',
-  };
+  // Report settings and study schedule (Full Step 6, `/parents/me/preferences`).
+  static const weeklyReportDay = 'Weekly report';
+  static String weeklyOn(int day) => 'Every ${weekdayName(day)}';
+  static const pushNotifications = 'Push notifications';
+  static const pushBody = 'Reports and alerts on this phone';
+  static const inAppNotifications = 'In-app alerts';
+  static const inAppBody = 'Reports and alerts in the Alerts tab';
+  static const quietHours = 'Quiet hours';
+  static const quietBody = 'No push in these hours; alerts wait in the app';
+  static String hourLabel(int hour) {
+    final h12 = hour % 12 == 0 ? 12 : hour % 12;
+    return '$h12 ${hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  static String quietValue(int start, int end) =>
+      '${hourLabel(start)} – ${hourLabel(end)}';
+  static const from = 'From';
+  static const to = 'To';
+  static const save = 'Save';
+  static const saved = 'Saved.';
+  static const timesInIst = 'Times are India time (IST).';
+  static String scheduleTitle(String name) => '$name’s study schedule';
+  static const studyDays = 'Study days';
+  static const studyTime = 'Study time';
+  static const notSet = 'Not set';
+  static const clear = 'Clear';
+  static const scheduleNeedsBoth =
+      'Choose study days and a time to set a schedule; without both there is none.';
+  static String minutesValue(int? minutes) {
+    if (minutes == null) return notSet;
+    if (minutes % 60 == 0) return hours(minutes ~/ 60);
+    if (minutes > 60) return '${minutes ~/ 60} h ${minutes % 60} min';
+    return '$minutes min';
+  }
+
+  /// "Goal 3 hours · Mon, Tue, Wed at 5:00 PM".
+  static String scheduleLine(ChildStudySchedule s) {
+    final when = s.studyDays.isEmpty || !s.hasTime
+        ? 'No study days set'
+        : '${s.studyDays.map(weekdayShort).join(', ')} at '
+              '${clock(s.studyHour!, s.studyMinute!)}';
+    return 'Goal ${minutesValue(s.dailyGoalMinutes)} · $when';
+  }
+
+  static const _weekdays = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', //
+    'Friday', 'Saturday', 'Sunday',
+  ];
+
+  /// ISO weekday 1-7 → "Monday".
+  static String weekdayName(int day) => _weekdays[(day - 1).clamp(0, 6)];
+  static String weekdayShort(int day) => weekdayName(day).substring(0, 3);
 
   /// "8:00 PM".
   static String clock(int hour, int minute) {
@@ -144,7 +191,44 @@ abstract final class ParentSettingsStrings {
   static const deleteItem3 = 'Homework, test results and reports';
   static const typeDelete = 'Type DELETE to confirm';
   static const deleteNote =
-      'We finish deleting within 30 days, as per the DPDP Act.';
+      'Deletion happens after $deletionGraceDays days. Until then you can cancel it in Settings.';
+
+  // Pending deletions (ACC-07, Full Step 8).
+  /// "11 Dec 2026".
+  static String date(DateTime d) => '${d.day} ${_month(d.month)} ${d.year}';
+  static String accountDeletionBanner(DateTime due) =>
+      'Your account will be deleted on ${date(due)}';
+  static const accountDeletionBannerBody =
+      'Your profile and every child’s data will be removed. You can cancel until then.';
+  static const cancelDeletion = 'Cancel deletion';
+  static const cancelDeletionTitle = 'Cancel the deletion?';
+  static const cancelAccountDeletionBody =
+      'Your account and your children’s data will be kept.';
+  static String cancelChildDeletionBody(String name) =>
+      '$name’s profile and learning data will be kept.';
+  static const notNow = 'Not now';
+  static const deletionCancelled = 'Deletion cancelled. Your data is kept.';
+  static String accountDeletionScheduled(DateTime due) =>
+      'Your account will be deleted on ${date(due)}. You can cancel in Settings until then.';
+  static const deleteChildData = 'Delete this child’s data';
+  static String deleteChildDataBody(String name) =>
+      'Removes $name’s profile and all learning data';
+  static String childDeletionScheduled(DateTime due) =>
+      'Scheduled for deletion on ${date(due)}';
+  static String deleteChildTitle(String name) => 'Delete $name’s data?';
+  static String deleteChildIntro(String name) =>
+      'This removes everything we store for $name:';
+  static const deleteChildItem1 = 'Profile, PIN and learning progress';
+  static const deleteChildItem2 =
+      'Tutor chats, doubts, boards and voice recordings';
+  static const deleteChildItem3 = 'Homework, test results and reports';
+  static const deleteChildWindow =
+      'Deletion happens after $deletionGraceDays days. Until then you can cancel it here. '
+      'After that it can’t be undone.';
+  static String typeChildName(String name) => 'Type $name to confirm';
+  static const deleteData = 'Delete data';
+  static String childDeletionScheduledMessage(String name, DateTime due) =>
+      '$name’s data will be deleted on ${date(due)}.';
   static const deleteEverything = 'Delete everything';
   static const downloadFirst = 'Download my data first';
 

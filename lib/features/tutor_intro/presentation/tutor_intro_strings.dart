@@ -55,6 +55,8 @@ abstract final class TutorIntroStrings {
   static const practising = 'Practising';
   static const needsSupport = 'Needs Support';
   static const improving = 'Improving';
+  static String workOn(String topic) => 'Work on: $topic';
+  static String strongIn(String topic) => 'Strong: $topic';
   static const planReady = 'Today’s plan is ready';
   static String planMeta(int lessons, int practice, int minutes) =>
       '$lessons lessons · $practice practice · $minutes min';

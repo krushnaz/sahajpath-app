@@ -31,6 +31,7 @@ class Student extends Equatable {
     this.hasPin = false,
     this.school,
     this.dailyGoalMinutes,
+    this.deletionRequestedAt,
   });
 
   final String id;
@@ -58,6 +59,10 @@ class Student extends Equatable {
   /// Parent-set daily study goal (5-240 min); null = the app default.
   final int? dailyGoalMinutes;
 
+  /// When the parent asked to delete this child's data (ACC-07, `GET /students`); null when no
+  /// deletion is pending. The data is removed after the cancel window (7 days by default).
+  final DateTime? deletionRequestedAt;
+
   Student copyWith({
     String? name,
     String? board,
@@ -84,6 +89,7 @@ class Student extends Equatable {
     dailyGoalMinutes: clearDailyGoal
         ? null
         : (dailyGoalMinutes ?? this.dailyGoalMinutes),
+    deletionRequestedAt: deletionRequestedAt,
   );
 
   @override
@@ -98,6 +104,7 @@ class Student extends Equatable {
     hasPin,
     school,
     dailyGoalMinutes,
+    deletionRequestedAt,
   ];
 }
 

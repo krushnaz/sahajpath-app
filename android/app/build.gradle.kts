@@ -2,6 +2,9 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
+    // Firebase push (Full Step 5). Needs android/app/google-services.json, which is git-ignored:
+    // copy it from the Firebase console (project sahajpath-b886e) before building.
+    id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }

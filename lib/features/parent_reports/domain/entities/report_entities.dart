@@ -56,6 +56,7 @@ class WeeklyReportSummary extends Equatable {
     required this.end,
     required this.studyMinutes,
     required this.avgScorePercent,
+    this.pdfAvailable = true,
   });
 
   final String id;
@@ -63,7 +64,12 @@ class WeeklyReportSummary extends Equatable {
   final DateTime start;
   final DateTime end;
   final int studyMinutes;
-  final int avgScorePercent;
+
+  /// Null when no test was taken.
+  final int? avgScorePercent;
+
+  /// False until the server generates the PDF (Step 6).
+  final bool pdfAvailable;
 
   @override
   List<Object?> get props => [
@@ -73,18 +79,22 @@ class WeeklyReportSummary extends Equatable {
     end,
     studyMinutes,
     avgScorePercent,
+    pdfAvailable,
   ];
 }
 
 /// Reports tab read model.
 class ReportsOverview extends Equatable {
   const ReportsOverview({
+    this.childId,
     required this.childName,
     required this.grade,
     required this.latestWeek,
     required this.days,
   });
 
+  /// The child the overview is for.
+  final String? childId;
   final String childName;
   final int grade;
 
@@ -95,7 +105,7 @@ class ReportsOverview extends Equatable {
   final List<DailyReportSummary> days;
 
   @override
-  List<Object?> get props => [childName, grade, latestWeek, days];
+  List<Object?> get props => [childId, childName, grade, latestWeek, days];
 }
 
 /// Minutes studied on one day of the week chart.
@@ -174,14 +184,20 @@ class WeeklyReport extends Equatable {
   /// Monday → Sunday.
   final List<DayStudy> days;
   final int goalMinutesPerDay;
-  final int avgScorePercent;
 
-  /// Change against the previous week, in percentage points.
-  final int scoreChangePercent;
+  /// Null when no test was taken.
+  final int? avgScorePercent;
+
+  /// Change against the previous week, in percentage points; null without both weeks' scores.
+  final int? scoreChangePercent;
   final List<TestScore> scores;
   final List<ConceptToRevise> concepts;
+
+  /// 0 until the server generates the PDF (Step 6).
   final int pdfPageCount;
   final int pdfSizeKb;
+
+  bool get pdfAvailable => pdfPageCount > 0;
 
   int get studyMinutes => days.fold(0, (sum, d) => sum + d.minutes);
   int get goalMinutes => goalMinutesPerDay * days.length;
@@ -206,4 +222,207 @@ class WeeklyReport extends Equatable {
     pdfPageCount,
     pdfSizeKb,
   ];
+}
+
+// ── Full Step 6: stored reports ────────────────────────────────────────────────
+
+/// Kind of a stored report (`DAILY` / `WEEKLY` on the wire).
+enum StoredReportType {
+  daily('DAILY'),
+  weekly('WEEKLY');
+
+  const StoredReportType(this.wire);
+
+  final String wire;
+
+  static StoredReportType? fromWire(Object? value) {
+    for (final t in values) {
+      if (t.wire == value) return t;
+    }
+    return null;
+  }
+}
+
+/// Who wrote the parent tip: the AI model (from the report's numbers only) or a fixed rule.
+enum ReportTipSource { ai, rule }
+
+/// A child the parent can pick on the Reports tab.
+class ReportChild extends Equatable {
+  const ReportChild({required this.id, required this.name});
+
+  final String id;
+  final String name;
+
+  @override
+  List<Object?> get props => [id, name];
+}
+
+/// Homework counts in a stored report (`data.homework`).
+class HomeworkCounts extends Equatable {
+  const HomeworkCounts({
+    required this.completed,
+    required this.open,
+    required this.overdue,
+  });
+
+  static const zero = HomeworkCounts(completed: 0, open: 0, overdue: 0);
+
+  /// Completed during the report's day or week.
+  final int completed;
+
+  /// Still open now (when the report was made).
+  final int open;
+  final int overdue;
+
+  @override
+  List<Object?> get props => [completed, open, overdue];
+}
+
+/// One submitted practice/test in a daily report (`data.results[]`).
+class ReportResult extends Equatable {
+  const ReportResult({
+    required this.title,
+    required this.type,
+    required this.percent,
+    this.submittedAt,
+  });
+
+  final String title;
+
+  /// Server set type (e.g. `QUIZ`, `HOMEWORK`); shown only as data, not translated.
+  final String type;
+  final int percent;
+  final DateTime? submittedAt;
+
+  @override
+  List<Object?> get props => [title, type, percent, submittedAt];
+}
+
+/// `data` of a stored DAILY report.
+class DailyReportData extends Equatable {
+  const DailyReportData({
+    required this.childName,
+    required this.grade,
+    required this.date,
+    required this.minutes,
+    required this.goalMinutes,
+    required this.goalMet,
+    required this.lessons,
+    required this.doubts,
+    required this.chapters,
+    required this.results,
+  });
+
+  final String childName;
+  final int grade;
+  final DateTime date;
+  final int minutes;
+  final int goalMinutes;
+  final bool goalMet;
+  final int lessons;
+  final int doubts;
+
+  /// Chapter names studied that day.
+  final List<String> chapters;
+  final List<ReportResult> results;
+
+  /// Average of the day's results; null without results.
+  int? get averagePercent => results.isEmpty
+      ? null
+      : (results.fold<int>(0, (s, r) => s + r.percent) / results.length)
+            .round();
+
+  @override
+  List<Object?> get props => [
+    childName,
+    grade,
+    date,
+    minutes,
+    goalMinutes,
+    goalMet,
+    lessons,
+    doubts,
+    chapters,
+    results,
+  ];
+}
+
+/// A report the server generated and stored (`GET /parents/me/reports/:id`). Exactly one of
+/// [daily] / [weekly] is set, matching [type].
+class StoredReport extends Equatable {
+  const StoredReport({
+    required this.id,
+    required this.studentId,
+    required this.type,
+    required this.period,
+    required this.createdAt,
+    required this.tip,
+    required this.tipSource,
+    required this.pdfAvailable,
+    required this.homework,
+    required this.weakTopics,
+    this.daily,
+    this.weekly,
+  });
+
+  final String id;
+  final String studentId;
+  final StoredReportType type;
+
+  /// DAILY: the IST date; WEEKLY: the Monday (`yyyy-mm-dd`).
+  final String period;
+  final DateTime createdAt;
+  final String tip;
+  final ReportTipSource tipSource;
+
+  /// False until the server has a PDF (weekly only; not generated yet in Step 6).
+  final bool pdfAvailable;
+  final HomeworkCounts homework;
+
+  /// Topic names marked "needs support".
+  final List<String> weakTopics;
+  final DailyReportData? daily;
+  final WeeklyReport? weekly;
+
+  String get childName => daily?.childName ?? weekly?.childName ?? '';
+
+  @override
+  List<Object?> get props => [
+    id,
+    studentId,
+    type,
+    period,
+    createdAt,
+    tip,
+    tipSource,
+    pdfAvailable,
+    homework,
+    weakTopics,
+    daily,
+    weekly,
+  ];
+}
+
+/// One page of `GET /parents/me/reports/history`, newest first.
+class ReportHistoryPage extends Equatable {
+  const ReportHistoryPage({required this.items, this.nextBefore});
+
+  final List<StoredReport> items;
+
+  /// Cursor for the next page; null at the end.
+  final DateTime? nextBefore;
+
+  @override
+  List<Object?> get props => [items, nextBefore];
+}
+
+/// Short-lived download link of a report PDF (`GET /parents/me/reports/:id/pdf-url`).
+class ReportPdfLink extends Equatable {
+  const ReportPdfLink({required this.url, required this.expiresAt});
+
+  final String url;
+  final DateTime? expiresAt;
+
+  @override
+  List<Object?> get props => [url, expiresAt];
 }

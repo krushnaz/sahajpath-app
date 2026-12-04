@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/notifications/presentation/notification_target.dart';
 import 'package:sahajpath_app/features/student_account/domain/entities/account_entities.dart';
 import 'package:sahajpath_app/features/student_account/presentation/bloc/account_cubits.dart';
 import 'package:sahajpath_app/features/student_account/presentation/student_account_strings.dart';
@@ -15,7 +18,17 @@ class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
 
   void _open(BuildContext context, AccountNotification n) {
+    unawaited(context.read<AccountNotificationsCubit>().markRead(n.id));
     switch (n.action) {
+      case NotificationAction.openRoute:
+        // Inbox item (Full Step 5): unknown routes stay on the list.
+        final target = notificationTarget(n.route);
+        if (target == null) return;
+        if (target.push) {
+          context.push(target.location);
+        } else {
+          context.go(target.location);
+        }
       case NotificationAction.startTest:
         context.push(Routes.testIntro(n.targetId ?? 'reflection-quiz'));
       case NotificationAction.studyNow:

@@ -5,14 +5,19 @@ import 'package:sahajpath_app/core/config/app_config.dart';
 import 'package:sahajpath_app/core/network/api_client.dart';
 import 'package:sahajpath_app/core/storage/secure_store.dart';
 import 'package:sahajpath_app/features/ai_tutor/ai_tutor_injection.dart';
+import 'package:sahajpath_app/features/assignments/assignments_injection.dart';
+import 'package:sahajpath_app/features/digital_blackboard/digital_blackboard_injection.dart';
 import 'package:sahajpath_app/features/authentication/authentication_injection.dart';
 import 'package:sahajpath_app/features/authentication/data/repositories/auth_repository_impl.dart';
 import 'package:sahajpath_app/features/authentication/presentation/bloc/session_cubit.dart';
 import 'package:sahajpath_app/features/child_setup/child_setup_injection.dart';
 import 'package:sahajpath_app/features/learn/learn_injection.dart';
 import 'package:sahajpath_app/features/lesson/lesson_injection.dart';
+import 'package:sahajpath_app/features/notifications/notifications_injection.dart';
+import 'package:sahajpath_app/features/notifications/push/push_messaging.dart';
 import 'package:sahajpath_app/features/onboarding/onboarding_injection.dart';
 import 'package:sahajpath_app/features/parent_dashboard/parent_dashboard_injection.dart';
+import 'package:sahajpath_app/features/parent_payments/parent_payments_injection.dart';
 import 'package:sahajpath_app/features/parent_reports/parent_reports_injection.dart';
 import 'package:sahajpath_app/features/parent_settings/parent_settings_injection.dart';
 import 'package:sahajpath_app/features/practice/practice_injection.dart';
@@ -35,13 +40,15 @@ final GetIt sl = GetIt.instance;
 /// Registers all dependencies. Each feature registers itself in `<feature>_injection.dart`.
 ///
 /// [useMockData] swaps every repository for its in-memory demo version (default from
-/// [AppConfig.useMockData]). Tests pass overrides for [secureStore] and [dio].
+/// [AppConfig.useMockData]). Tests pass overrides for [secureStore] and [dio]. [pushMessaging]
+/// is given by `main` when Firebase started (real mode); without it push is a no-op.
 Future<void> configureDependencies({
   required SharedPreferences prefs,
   SecureStore? secureStore,
   String? baseUrl,
   Dio? dio,
   bool useMockData = AppConfig.useMockData,
+  PushMessaging? pushMessaging,
 }) async {
   await sl.reset();
 
@@ -82,6 +89,11 @@ Future<void> configureDependencies({
     ..registerLazySingleton(() => UpdateStudent(sl()))
     ..registerFactory(() => StudentsCubit(sl()));
 
+  registerNotificationsFeature(
+    sl,
+    useMock: useMockData,
+    pushMessaging: pushMessaging,
+  );
   registerAuthenticationFeature(sl, useMock: useMockData);
   registerOnboardingFeature(sl);
 
@@ -90,19 +102,22 @@ Future<void> configureDependencies({
     ..registerLazySingleton(() => ActiveStudentCubit(sl()))
     ..registerLazySingleton(() => SettingsCubit(sl()));
 
-  // Screen features (demo data until their backend modules exist).
+  // Screen features (API-backed, or demo data in mock mode).
   registerChildSetupFeature(sl, useMock: useMockData);
   registerProfileSelectionFeature(sl);
-  registerTutorIntroFeature(sl);
+  registerTutorIntroFeature(sl, useMock: useMockData);
   registerStudentHomeFeature(sl, useMock: useMockData);
   registerLearnFeature(sl, useMock: useMockData);
   registerLessonFeature(sl, useMock: useMockData);
   if (!useMockData) registerAiTutorFeature(sl);
-  registerTutorChatFeature(sl);
+  registerTutorChatFeature(sl, useMock: useMockData);
   registerPracticeFeature(sl, useMock: useMockData);
+  registerAssignmentsFeature(sl, useMock: useMockData);
+  registerDigitalBlackboardFeature(sl, useMock: useMockData);
   registerProgressFeature(sl, useMock: useMockData);
-  registerStudentAccountFeature(sl);
+  registerStudentAccountFeature(sl, useMock: useMockData);
   registerParentDashboardFeature(sl, useMock: useMockData);
-  registerParentReportsFeature(sl);
+  registerParentReportsFeature(sl, useMock: useMockData);
   registerParentSettingsFeature(sl, useMock: useMockData);
+  registerParentPaymentsFeature(sl, useMock: useMockData);
 }

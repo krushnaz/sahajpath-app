@@ -14,6 +14,7 @@ abstract final class TutorChatStrings {
   static const more = 'More';
   static const myDoubts = 'My doubts';
   static const typing = 'Your tutor is typing';
+  static const noChapters = 'No chapters are ready for the tutor yet.';
 
   static String topicLabel(ChatTopic t) => '${t.subject} · ${t.topic}';
 

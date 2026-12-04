@@ -77,6 +77,14 @@ class _FakeRepo implements LiveTutorRepository {
   }
 
   @override
+  Future<BoardWrite> writeBoard(String sessionId, List<Object?> steps) async =>
+      const BoardWrite(steps: []);
+
+  @override
+  Future<BoardAnswer> answerBoard(String sessionId, String text) async =>
+      BoardAnswer.unavailable;
+
+  @override
   Future<Duration> end(
     String sessionId, {
     required LiveUsage usage,

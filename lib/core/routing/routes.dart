@@ -61,6 +61,9 @@ abstract final class Routes {
   static String answerReview(String testId, String questionId) =>
       '/test/$testId/review/$questionId';
 
+  // Homework (assignments), Full Step 3.
+  static const homework = '/homework';
+
   // Progress.
   static const conceptsPattern = '/progress/concepts/:subjectId';
   static String concepts(String subjectId) => '/progress/concepts/$subjectId';
@@ -75,6 +78,12 @@ abstract final class Routes {
   static const myInterests = '/me/interests';
   static const editMyProfile = '/me/edit';
   static const achievements = '/me/achievements';
+
+  /// Saved tutor boards and their replay (Full Step 4).
+  static const myBoards = '/me/boards';
+  static const boardReplayPattern = '/me/boards/:sessionId';
+  static String boardReplay(String sessionId) =>
+      '/me/boards/${Uri.encodeComponent(sessionId)}';
   static const notifications = '/notifications';
 
   // ── Parent app ───────────────────────────────────────────────────────────────
@@ -89,11 +98,29 @@ abstract final class Routes {
   static String weeklyReport(String weekId) => '/parent/report/week/$weekId';
   static const weeklyPdfPattern = '/parent/report/week/:weekId/pdf';
   static String weeklyPdf(String weekId) => '/parent/report/week/$weekId/pdf';
+
+  /// A stored report (Full Step 6); the server's inbox route is `/parent/reports/:id`.
+  static const storedReportPattern = '/parent/report/saved/:reportId';
+  static String storedReport(String reportId) =>
+      '/parent/report/saved/${Uri.encodeComponent(reportId)}';
   static const childProfilePattern = '/parent/child/:studentId';
   static String childProfile(String studentId) => '/parent/child/$studentId';
   static const childProfileEditPattern = '/parent/child/:studentId/edit';
   static String childProfileEdit(String studentId) =>
       '/parent/child/$studentId/edit';
+
+  /// A child's homework: give and remove (Full Step 3). [name] is only for the title.
+  static const parentHomeworkPattern = '/parent/child/:studentId/homework';
+  static String parentHomework(String studentId, {String name = ''}) =>
+      '/parent/child/$studentId/homework'
+      '${name.isEmpty ? '' : '?name=${Uri.encodeQueryComponent(name)}'}';
+
+  /// A child's plan and upgrade/renew (Step 9 payments). [name] is only for the title.
+  static const childPlanPattern = '/parent/child/:studentId/plan';
+  static String childPlan(String studentId, {String name = ''}) =>
+      '/parent/child/$studentId/plan'
+      '${name.isEmpty ? '' : '?name=${Uri.encodeQueryComponent(name)}'}';
+  static const paymentHistory = '/parent/payments';
   static const privacy = '/parent/privacy';
   static const deleteAccount = '/parent/privacy/delete';
 
@@ -112,6 +139,7 @@ abstract final class Routes {
     '/lesson',
     '/test',
     '/today',
+    '/homework',
     '/tutor',
     '/doubts',
     '/me',

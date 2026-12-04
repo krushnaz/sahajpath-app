@@ -58,6 +58,19 @@ abstract final class LiveTutorStrings {
   static const cantTalk = 'Your tutor can’t talk right now';
   static String usingPages(List<int> pages) =>
       'Using your textbook · page${pages.length == 1 ? '' : 's'} ${pages.join(', ')}';
+
+  /// What the tutor is teaching from: the approved chapter notes (DEC-024), or textbook pages
+  /// from an older server. Null when there is nothing to show.
+  static String? source(LiveTutorSession? session) {
+    if (session == null) return null;
+    final topics = session.sourceTitles
+        .map((t) => t.replaceFirst(RegExp(r'^(Chapter|Topic|Concept): '), ''))
+        .take(2)
+        .toList();
+    if (topics.isNotEmpty) return 'From this chapter · ${topics.join(', ')}';
+    final pages = session.sourcePages;
+    return pages.isEmpty ? null : usingPages(pages.take(4).toList());
+  }
 }
 
 const _stageColor = Color(0xFF10202B);
@@ -550,7 +563,7 @@ class _LiveBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pages = state.session?.sourcePages ?? const <int>[];
+    final source = LiveTutorStrings.source(state.session);
     final lastChild = state.lines
         .where((l) => l.fromStudent)
         .map((l) => l.text)
@@ -562,12 +575,12 @@ class _LiveBody extends StatelessWidget {
         Expanded(
           child: _AvatarStage(state: state, web: web),
         ),
-        if (pages.isNotEmpty) ...[
+        if (source != null) ...[
           Gap.xs,
           Align(
             alignment: Alignment.centerLeft,
             child: InfoPill(
-              label: LiveTutorStrings.usingPages(pages.take(4).toList()),
+              label: source,
               icon: Icons.menu_book_rounded,
               background: AppColors.successTint,
               foreground: AppColors.successDark,
@@ -827,42 +840,77 @@ class _AvatarStage extends StatelessWidget {
           children: [
             const ColoredBox(color: _stageColor),
             if (web != null) WebViewWidget(controller: web!),
-            // Rive mode: the animated Sahaj robot drawn over the (audio-only) tutor page.
-            if (state.avatar == AvatarStatus.character)
-              _CharacterStage(
-                state: state,
-                mouthLevel: context.read<LiveTutorCubit>().mouthLevel,
+            // Everything the app draws over the page keeps to the part above the blackboard
+            // (Step 4), so the board stays visible and its answer box can be tapped.
+            _AbovePageBoard(
+              fraction: state.boardFraction,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Rive mode: the animated Sahaj robot drawn over the (audio-only) tutor page.
+                  if (state.avatar == AvatarStatus.character)
+                    _CharacterStage(
+                      state: state,
+                      mouthLevel: context.read<LiveTutorCubit>().mouthLevel,
+                    ),
+                  if (!busy && state.active)
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: _StagePill(
+                        label: state.avatar == AvatarStatus.fallback
+                            ? LiveTutorStrings.voiceOnly
+                            : LiveTutorStrings.live,
+                        dot:
+                            state.avatar == AvatarStatus.live ||
+                                state.avatar == AvatarStatus.character
+                            ? AppColors.danger
+                            : null,
+                      ),
+                    ),
+                  if (!busy && (caption.isNotEmpty || hint))
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _Caption(
+                        text: hint ? LiveTutorStrings.askNow : caption,
+                      ),
+                    ),
+                ],
               ),
+            ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 400),
               child: busy
                   ? _StageShimmer(key: const ValueKey('loader'), state: state)
                   : const SizedBox.shrink(key: ValueKey('ready')),
             ),
-            if (!busy && state.active)
-              Positioned(
-                top: 12,
-                left: 12,
-                child: _StagePill(
-                  label: state.avatar == AvatarStatus.fallback
-                      ? LiveTutorStrings.voiceOnly
-                      : LiveTutorStrings.live,
-                  dot:
-                      state.avatar == AvatarStatus.live ||
-                          state.avatar == AvatarStatus.character
-                      ? AppColors.danger
-                      : null,
-                ),
-              ),
-            if (!busy && (caption.isNotEmpty || hint))
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _Caption(text: hint ? LiveTutorStrings.askNow : caption),
-              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Confines app UI drawn over the tutor page to the top `1 - fraction` of it when the page
+/// shows the blackboard in its bottom [fraction]; the full area otherwise.
+class _AbovePageBoard extends StatelessWidget {
+  const _AbovePageBoard({required this.fraction, required this.child});
+
+  final double? fraction;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    // Always the same widgets (only the factor changes), so the robot is not re-created when
+    // the board appears.
+    return Align(
+      alignment: Alignment.topCenter,
+      child: FractionallySizedBox(
+        widthFactor: 1,
+        heightFactor: 1 - (fraction ?? 0),
+        child: child,
       ),
     );
   }
@@ -1187,7 +1235,7 @@ class _ChatBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final busy = _stageBusy(state, web != null);
     final ending = state.phase == LivePhase.ending;
-    final pages = state.session?.sourcePages ?? const <int>[];
+    final source = LiveTutorStrings.source(state.session);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1197,29 +1245,37 @@ class _ChatBody extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // Audio only: the page must stay attached to keep the voice running.
+                // Audio only: the page must stay attached to keep the voice running. With the
+                // blackboard (Step 4) it fills the area and its board shows below the chat.
+                // Same widget path either way, so the page is never re-created.
                 if (web != null)
                   Positioned(
                     left: 0,
                     top: 0,
-                    width: 1,
-                    height: 1,
+                    right: state.boardFraction == null ? null : 0,
+                    bottom: state.boardFraction == null ? null : 0,
+                    width: state.boardFraction == null ? 1 : null,
+                    height: state.boardFraction == null ? 1 : null,
                     child: ExcludeSemantics(
+                      excluding: state.boardFraction == null,
                       child: WebViewWidget(controller: web!),
                     ),
                   ),
-                ColoredBox(
-                  color: AppColors.surfaceMuted,
-                  child: Column(
-                    children: [
-                      Gap.sm,
-                      _VoiceOrb(
-                        state: state,
-                        level: context.read<LiveTutorCubit>().mouthLevel,
-                      ),
-                      Gap.xs,
-                      Expanded(child: _Transcript(state: state)),
-                    ],
+                _AbovePageBoard(
+                  fraction: state.boardFraction,
+                  child: ColoredBox(
+                    color: AppColors.surfaceMuted,
+                    child: Column(
+                      children: [
+                        Gap.sm,
+                        _VoiceOrb(
+                          state: state,
+                          level: context.read<LiveTutorCubit>().mouthLevel,
+                        ),
+                        Gap.xs,
+                        Expanded(child: _Transcript(state: state)),
+                      ],
+                    ),
                   ),
                 ),
                 AnimatedSwitcher(
@@ -1236,12 +1292,12 @@ class _ChatBody extends StatelessWidget {
             ),
           ),
         ),
-        if (pages.isNotEmpty) ...[
+        if (source != null) ...[
           Gap.xs,
           Align(
             alignment: Alignment.centerLeft,
             child: InfoPill(
-              label: LiveTutorStrings.usingPages(pages.take(4).toList()),
+              label: source,
               icon: Icons.menu_book_rounded,
               background: AppColors.successTint,
               foreground: AppColors.successDark,

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:sahajpath_app/core/di/injection.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
+import 'package:sahajpath_app/features/assignments/domain/assignment.dart';
+import 'package:sahajpath_app/features/assignments/presentation/assignments_strings.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
@@ -148,6 +151,19 @@ class _HomeBody extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            // Homework (Full Step 3). Not shown in widget tests without DI.
+                            if (sl.isRegistered<AssignmentRepository>()) ...[
+                              Gap.md,
+                              _HomeworkEntry(
+                                child: selected,
+                                onTap: () => context.push(
+                                  Routes.parentHomework(
+                                    selected.id,
+                                    name: selected.name,
+                                  ),
+                                ),
+                              ),
+                            ],
                             if (summary.alert case final alert?) ...[
                               Gap.md,
                               Callout(
@@ -209,6 +225,52 @@ class _HomeBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Entry to the child's homework: give a practice set, quiz or test.
+class _HomeworkEntry extends StatelessWidget {
+  const _HomeworkEntry({required this.child, required this.onTap});
+
+  final Student child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          const ToneIcon(
+            icon: Icons.assignment_rounded,
+            color: AppColors.primary,
+            size: 40,
+          ),
+          Gap.sm,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AssignmentsStrings.parentEntryTitle,
+                  style: AppText.labelSmall.copyWith(fontSize: 15),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AssignmentsStrings.parentEntryBody(child.name),
+                  style: AppText.caption.copyWith(
+                    fontSize: 13,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_rounded, color: AppColors.inkSoft),
+        ],
+      ),
     );
   }
 }

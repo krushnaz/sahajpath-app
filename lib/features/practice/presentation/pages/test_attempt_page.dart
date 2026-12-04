@@ -6,6 +6,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/practice/domain/entities/test_entities.dart';
+import 'package:sahajpath_app/features/practice/domain/repositories/practice_repositories.dart';
 import 'package:sahajpath_app/features/practice/presentation/bloc/test_attempt_cubit.dart';
 import 'package:sahajpath_app/features/practice/presentation/practice_strings.dart';
 
@@ -84,6 +85,8 @@ class TestAttemptPage extends StatelessWidget {
                 ? Routes.testChecking(cubit.testId)
                 : Routes.testResult(cubit.testId),
           );
+        } else if (state.status == AttemptStatus.expired) {
+          // Shown in the body ("Start again"); no snackbar.
         } else if (state.timedOut) {
           messenger.showSnackBar(
             const SnackBar(content: Text(PracticeStrings.timeUp)),
@@ -102,6 +105,29 @@ class TestAttemptPage extends StatelessWidget {
           AttemptStatus.failure => ErrorView(
             message: failureMessage(l10n, state.failure!),
             onRetry: () => context.read<TestAttemptCubit>().load(),
+          ),
+          AttemptStatus.expired => EmptyView(
+            icon: Icons.timer_off_rounded,
+            title: state.failure?.code == TestRepository.notStartedCode
+                ? PracticeStrings.notStartedTitle
+                : PracticeStrings.timeUpTitle,
+            body: PracticeStrings.startAgainBody,
+            action: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PrimaryButton(
+                  label: PracticeStrings.startAgain,
+                  expand: false,
+                  onPressed: () => context.read<TestAttemptCubit>().restart(),
+                ),
+                LinkButton(
+                  label: PracticeStrings.backToPractice,
+                  onPressed: () => context.canPop()
+                      ? context.pop()
+                      : context.go(Routes.practice),
+                ),
+              ],
+            ),
           ),
           _ => _AttemptView(
             state: state,

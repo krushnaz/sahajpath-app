@@ -13,6 +13,9 @@ abstract final class StudentModel {
     hasPin: json['hasPin'] as bool? ?? false,
     school: json['school'] as String?,
     dailyGoalMinutes: (json['dailyGoalMinutes'] as num?)?.toInt(),
+    deletionRequestedAt: DateTime.tryParse(
+      json['deletionRequestedAt'] as String? ?? '',
+    )?.toLocal(),
   );
 
   static Map<String, dynamic> toJson(Student student) => {
@@ -27,6 +30,10 @@ abstract final class StudentModel {
     if (student.school != null) 'school': student.school,
     if (student.dailyGoalMinutes != null)
       'dailyGoalMinutes': student.dailyGoalMinutes,
+    if (student.deletionRequestedAt != null)
+      'deletionRequestedAt': student.deletionRequestedAt!
+          .toUtc()
+          .toIso8601String(),
   };
 
   static Map<String, dynamic> newToJson(NewStudent student) => {

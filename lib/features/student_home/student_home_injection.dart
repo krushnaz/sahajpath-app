@@ -12,6 +12,8 @@ void registerStudentHomeFeature(
   if (useMock) {
     sl.registerLazySingleton<HomeRepository>(MockHomeRepository.new);
   } else {
-    sl.registerLazySingleton<HomeRepository>(() => HomeRepositoryImpl(sl()));
+    sl.registerLazySingleton<HomeRepository>(
+      () => HomeRepositoryImpl(sl(), inbox: sl()),
+    );
   }
 }

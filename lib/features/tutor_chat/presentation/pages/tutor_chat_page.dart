@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahajpath_app/app/localization/app_localizations.dart';
+import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
@@ -58,7 +59,23 @@ class _TutorChatPageState extends State<TutorChatPage> {
 
   Future<void> _chooseTopic() async {
     final cubit = context.read<TutorChatCubit>();
-    final topics = await cubit.topics();
+    final List<ChatTopic> topics;
+    try {
+      topics = await cubit.topics();
+    } on Failure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                failureMessage(AppLocalizations.of(context), failure),
+              ),
+            ),
+          );
+      }
+      return;
+    }
     if (!mounted) return;
     final chosen = await showModalBottomSheet<ChatTopic>(
       context: context,

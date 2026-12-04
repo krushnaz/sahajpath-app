@@ -106,7 +106,9 @@ class ApiClient {
   Future<Object?> put(String path, {Object? body}) =>
       _send('PUT', path, body: body);
 
-  Future<Object?> delete(String path) => _send('DELETE', path);
+  /// [body] is for endpoints that take one (`DELETE /me/devices { token }`).
+  Future<Object?> delete(String path, {Object? body}) =>
+      _send('DELETE', path, body: body);
 
   Future<Object?> _send(
     String method,

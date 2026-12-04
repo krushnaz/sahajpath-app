@@ -20,6 +20,7 @@ abstract final class ParentDashboardStrings {
   static const addChild = 'Add child';
   static const alertsTooltip = 'Alerts';
   static const nothingYet = 'Nothing yet today';
+  static const chapter = 'Chapter';
 
   static String dayTitle(String name) => '$name’s ';
   static const day = 'day';

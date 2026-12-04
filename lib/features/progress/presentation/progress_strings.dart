@@ -55,6 +55,55 @@ abstract final class ProgressStrings {
   static String studiedToday(String duration) => 'Studied $duration today';
   static const resume = 'Resume';
 
+  // Full Step 2 (API-backed concepts and plan).
+  static String classBoard(int grade, String board) => 'Class $grade · $board';
+  static String minutesDoneOf(int done, int goal) => '$done of $goal min done';
+  static String minutesLeftToday(int minutes) => '$minutes min left today';
+  static String breakTip(int minutes) =>
+      'Take a short break every $minutes minutes — stretch, drink some water and rest your eyes.';
+  static const noPlanItems =
+      'Nothing more planned for today — great work! You can still explore lessons or practice.';
+
+  /// Note under a concept when the API gives no text: revision first, then the score.
+  static String conceptNote(Concept c) {
+    if (c.note.isNotEmpty) return c.note;
+    if (c.revisionDue) return 'Time to revise';
+    if (c.percent != null) return 'Recent average ${c.percent}%';
+    return switch (c.level) {
+      MasteryLevel.notStarted => 'Not started yet',
+      MasteryLevel.learning => 'Started learning',
+      _ => '',
+    };
+  }
+
+  static const _weekdayNames = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  static const _monthNames = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  /// "Friday, 4 December" (calendar date as given; no time-zone shift).
+  static String longDate(DateTime d) =>
+      '${_weekdayNames[d.weekday - 1]}, ${d.day} ${_monthNames[d.month - 1]}';
+
   static String level(MasteryLevel level) => switch (level) {
     MasteryLevel.mastered => 'Mastered',
     MasteryLevel.improving => 'Improving',

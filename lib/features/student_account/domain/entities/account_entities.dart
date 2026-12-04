@@ -54,7 +54,9 @@ class AccountProfile extends Equatable {
   final String classLine;
   final int streakDays;
   final int hoursThisMonth;
-  final int mastered;
+
+  /// Topics mastered; null while the server does not compute it (the tile is hidden).
+  final int? mastered;
 
   /// First three badges (earned first) for the preview row.
   final List<AchievementBadge> badges;
@@ -137,7 +139,9 @@ class InterestOption extends Equatable {
 
   final String id;
   final String label;
-  final String emoji;
+
+  /// Null when the option list has no emoji for this interest.
+  final String? emoji;
 
   @override
   List<Object?> get props => [id, label, emoji];
@@ -146,16 +150,26 @@ class InterestOption extends Equatable {
 enum SubjectFeeling { none, love, tough }
 
 class SubjectPreference extends Equatable {
-  const SubjectPreference({required this.subject, required this.feeling});
+  const SubjectPreference({
+    required this.subject,
+    required this.feeling,
+    this.subjectId,
+  });
 
   final String subject;
   final SubjectFeeling feeling;
 
-  SubjectPreference copyWith(SubjectFeeling feeling) =>
-      SubjectPreference(subject: subject, feeling: feeling);
+  /// Curriculum subject id (real mode); feelings are saved by id.
+  final String? subjectId;
+
+  SubjectPreference copyWith(SubjectFeeling feeling) => SubjectPreference(
+    subject: subject,
+    feeling: feeling,
+    subjectId: subjectId,
+  );
 
   @override
-  List<Object?> get props => [subject, feeling];
+  List<Object?> get props => [subject, feeling, subjectId];
 }
 
 /// Everything the "My interests" screen edits.
@@ -183,10 +197,12 @@ class InterestsSettings extends Equatable {
   List<Object?> get props => [options, selected, subjects];
 }
 
-enum NotificationKind { homework, streak, badge, practice }
+/// [other] is an inbox kind this build does not know (Full Step 5).
+enum NotificationKind { homework, streak, badge, practice, other }
 
 /// Where a notification's action button goes.
-enum NotificationAction { startTest, studyNow, seeBadge, practise }
+/// [openRoute] opens the inbox item's server `route` (Full Step 5).
+enum NotificationAction { startTest, studyNow, seeBadge, practise, openRoute }
 
 class AccountNotification extends Equatable {
   const AccountNotification({
@@ -200,6 +216,7 @@ class AccountNotification extends Equatable {
     this.titleEmoji,
     this.targetId,
     this.read = false,
+    this.route,
   });
 
   final String id;
@@ -215,6 +232,9 @@ class AccountNotification extends Equatable {
   final String? targetId;
   final bool read;
 
+  /// Server route for [NotificationAction.openRoute]; null for demo items.
+  final String? route;
+
   AccountNotification markRead() => AccountNotification(
     id: id,
     kind: kind,
@@ -226,6 +246,7 @@ class AccountNotification extends Equatable {
     action: action,
     targetId: targetId,
     read: true,
+    route: route,
   );
 
   @override
@@ -240,5 +261,6 @@ class AccountNotification extends Equatable {
     action,
     targetId,
     read,
+    route,
   ];
 }

@@ -317,6 +317,10 @@ class MockTestRepository implements TestRepository {
     );
   }
 
+  /// Demo data has no server timer: the attempt counts down locally.
+  @override
+  Future<TestTimer?> startTimer(String testId) async => null;
+
   @override
   Future<void> submit(TestSubmission submission) async {
     _titleFor(submission.testId);

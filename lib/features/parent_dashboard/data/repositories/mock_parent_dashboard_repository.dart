@@ -18,6 +18,9 @@ class MockParentDashboardRepository implements ParentDashboardRepository {
   static final demoToday = DateTime(2026, 11, 23);
 
   var _alertsRead = false;
+  final _readAlertIds = <String>{};
+
+  bool _isRead(String id) => _alertsRead || _readAlertIds.contains(id);
 
   Future<Student> _child(String studentId) async {
     final match = (await _students.list())
@@ -212,7 +215,7 @@ class MockParentDashboardRepository implements ParentDashboardRepository {
         timeLabel: '2 h ago',
         actionLabel: 'View test',
         targetId: 'hindi-ch3-test',
-        read: _alertsRead,
+        read: _isRead('a1'),
       ),
       ParentAlert(
         id: 'a2',
@@ -223,7 +226,7 @@ class MockParentDashboardRepository implements ParentDashboardRepository {
         body: 'Aarav didn’t study on Saturday. Help him keep the streak going.',
         timeLabel: 'Sat',
         actionLabel: 'Remind Aarav',
-        read: _alertsRead,
+        read: _isRead('a2'),
       ),
       ParentAlert(
         id: 'a3',
@@ -235,7 +238,7 @@ class MockParentDashboardRepository implements ParentDashboardRepository {
         timeLabel: 'Today',
         actionLabel: 'Set reminder',
         targetId: 'science-ch4-test',
-        read: _alertsRead,
+        read: _isRead('a3'),
       ),
       ParentAlert(
         id: 'a4',
@@ -247,7 +250,7 @@ class MockParentDashboardRepository implements ParentDashboardRepository {
         timeLabel: 'Sun',
         actionLabel: 'Open',
         targetId: 'w47',
-        read: _alertsRead,
+        read: _isRead('a4'),
       ),
     ];
   }
@@ -256,6 +259,12 @@ class MockParentDashboardRepository implements ParentDashboardRepository {
   Future<void> markAlertsRead() async {
     await Future<void>.delayed(_latency);
     _alertsRead = true;
+  }
+
+  @override
+  Future<void> markAlertRead(String id) async {
+    await Future<void>.delayed(_latency);
+    _readAlertIds.add(id);
   }
 
   @override

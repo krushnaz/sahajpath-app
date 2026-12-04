@@ -4,9 +4,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/features/parent_settings/data/repositories/mock_parent_settings_repository.dart';
+import 'package:sahajpath_app/features/parent_settings/domain/entities/parent_settings_entities.dart';
 import 'package:sahajpath_app/features/parent_settings/domain/repositories/parent_settings_repository.dart';
 import 'package:sahajpath_app/features/parent_settings/presentation/bloc/parent_settings_cubits.dart';
 import 'package:sahajpath_app/features/parent_settings/presentation/parent_settings_strings.dart';
+import 'package:sahajpath_app/features/parent_settings/presentation/widgets/settings_widgets.dart';
 import 'package:sahajpath_app/features/student_profile/data/repositories/mock_student_repository.dart';
 import 'package:sahajpath_app/features/student_profile/domain/repositories/student_repository.dart';
 import 'package:sahajpath_app/features/student_profile/domain/usecases/student_usecases.dart';
@@ -35,26 +37,122 @@ void main() {
       expect(cubit.state.data!.children.map((c) => c.name), ['Aarav', 'Anya']);
     });
 
-    test('toggling the daily report saves it', () async {
+    test('saving report preferences stores them', () async {
       final cubit = ParentSettingsCubit(repo, students);
       await cubit.load();
-      final failure = await cubit.setDailyReport(false);
+      final failure = await cubit.savePreferences(
+        const PreferencesUpdate(
+          pushEnabled: false,
+          reportHour: 20,
+          reportMinute: 15,
+          weeklyDay: 6,
+        ),
+      );
       expect(failure, isNull);
-      expect(cubit.state.data!.settings.reports.dailyEnabled, isFalse);
-      expect((await repo.settings()).reports.dailyEnabled, isFalse);
+      final reports = cubit.state.data!.settings.reports;
+      expect(reports.pushEnabled, isFalse);
+      expect((reports.reportHour, reports.reportMinute), (20, 15));
+      expect(reports.weeklyDay, 6);
+      expect((await repo.settings()).reports.pushEnabled, isFalse);
     });
+
+    test(
+      'a child schedule saves the goal; days without a time clear it',
+      () async {
+        final cubit = ParentSettingsCubit(repo, students);
+        await cubit.load();
+        expect(
+          await cubit.savePreferences(
+            const PreferencesUpdate(
+              children: [
+                ChildScheduleUpdate(
+                  studentId: 'stu_anya',
+                  dailyGoalMinutes: 45,
+                  studyDays: [6, 7],
+                  studyHour: 10,
+                  studyMinute: 0,
+                ),
+              ],
+            ),
+          ),
+          isNull,
+        );
+        var anya = cubit.state.data!.settings.schedules.last;
+        expect(anya.dailyGoalMinutes, 45);
+        expect(anya.studyDays, [6, 7]);
+        expect(
+          ParentSettingsStrings.scheduleLine(anya),
+          'Goal 45 min · Sat, Sun at 10:00 AM',
+        );
+        await cubit.savePreferences(
+          const PreferencesUpdate(
+            children: [
+              ChildScheduleUpdate(
+                studentId: 'stu_anya',
+                studyDays: [],
+                clearStudyTime: true,
+              ),
+            ],
+          ),
+        );
+        anya = cubit.state.data!.settings.schedules.last;
+        expect(anya.studyDays, isEmpty);
+        expect(anya.hasTime, isFalse);
+      },
+    );
+
+    test(
+      'a rejected save reverts and returns the validation failure',
+      () async {
+        final cubit = ParentSettingsCubit(repo, students);
+        await cubit.load();
+        final before = cubit.state.data;
+        final failure = await cubit.savePreferences(
+          const PreferencesUpdate(
+            children: [
+              ChildScheduleUpdate(
+                studentId: 'stu_aarav',
+                dailyGoalMinutes: 999,
+              ),
+            ],
+          ),
+        );
+        expect(failure?.statusCode, 400);
+        expect(cubit.state.data, before);
+        expect(
+          preferencesFailureMessage(failure!),
+          'Please check the values and try again.',
+        );
+        final other = await cubit.savePreferences(
+          const PreferencesUpdate(
+            children: [ChildScheduleUpdate(studentId: 'stu_other_family')],
+          ),
+        );
+        expect(other?.statusCode, 404);
+        expect(
+          preferencesFailureMessage(const Failure.network()),
+          ParentSettingsStrings.saveFailed,
+        );
+      },
+    );
 
     test('a failed toggle reverts and returns the failure', () async {
       final failing = _MockSettingsRepo();
       final real = await repo.settings();
       when(failing.settings).thenAnswer((_) async => real);
-      when(() => failing.setWeeklyReport(enabled: any(named: 'enabled')))
-          .thenThrow(const Failure.network());
+      when(failing.childDeletions).thenReturn(const {});
+      when(
+        () => failing.updatePreferences(
+          const PreferencesUpdate(inAppEnabled: false),
+        ),
+      ).thenThrow(const Failure.network());
       final cubit = ParentSettingsCubit(failing, students);
       await cubit.load();
-      final failure = await cubit.setWeeklyReport(false);
+      final failure = await cubit.savePreferences(
+        const PreferencesUpdate(inAppEnabled: false),
+      );
       expect(failure, const Failure.network());
-      expect(cubit.state.data!.settings.reports.weeklyEnabled, isTrue);
+      expect(cubit.state.data!.settings.reports.inAppEnabled, isTrue);
     });
   });
 

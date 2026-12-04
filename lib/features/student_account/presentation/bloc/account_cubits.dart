@@ -60,6 +60,25 @@ class AccountNotificationsCubit extends LoadCubit<List<AccountNotification>> {
       if (!isClosed) emit(LoadState.success(current));
     }
   }
+
+  /// Marks one notification read when the child opens it (optimistic; a failed save is
+  /// ignored and the item shows unread again on the next load).
+  Future<void> markRead(String id) async {
+    final current = state.data;
+    if (current == null) return;
+    final item = current.where((n) => n.id == id).firstOrNull;
+    if (item == null || item.read) return;
+    emit(
+      LoadState.success([
+        for (final n in current) n.id == id ? n.markRead() : n,
+      ]),
+    );
+    try {
+      await _repository.markNotificationRead(studentId, id);
+    } on Failure {
+      // Not worth interrupting navigation for.
+    }
+  }
 }
 
 enum InterestsStatus { loading, ready, failure, saving, saved }

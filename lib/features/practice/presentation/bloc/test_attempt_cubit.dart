@@ -6,7 +6,17 @@ import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/features/practice/domain/entities/test_entities.dart';
 import 'package:sahajpath_app/features/practice/domain/repositories/practice_repositories.dart';
 
-enum AttemptStatus { loading, inProgress, submitting, submitted, failure }
+enum AttemptStatus {
+  loading,
+  inProgress,
+  submitting,
+  submitted,
+  failure,
+
+  /// The server refused a timed submission (time up, or the test was not started); the child
+  /// can start the test again.
+  expired,
+}
 
 class TestAttemptState extends Equatable {
   const TestAttemptState({
@@ -96,12 +106,23 @@ class TestAttemptState extends Equatable {
 
 /// A timed attempt: question navigation, answers, flags and the countdown. When time runs out
 /// the attempt is submitted automatically with whatever has been answered.
+///
+/// Timed sets are started on the server first ([TestRepository.startTimer]); the countdown is
+/// then read from the server's `endsAt` (device clock corrected with `serverNow`) on every
+/// [tick], so reopening the test or a wrong device clock does not change the time left. Without
+/// a server timer (demo data) the countdown runs locally from the paper's time limit.
 class TestAttemptCubit extends Cubit<TestAttemptState> {
-  TestAttemptCubit(this._repository, this.testId, {this.autoStartTimer = true})
-    : super(const TestAttemptState());
+  TestAttemptCubit(
+    this._repository,
+    this.testId, {
+    this.autoStartTimer = true,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now,
+       super(const TestAttemptState());
 
   final TestRepository _repository;
   final String testId;
+  final DateTime Function() _now;
 
   /// Whether to show the "Checking your answers" screen after submitting.
   bool get liveMarking => _repository.liveMarking;
@@ -110,18 +131,32 @@ class TestAttemptCubit extends Cubit<TestAttemptState> {
   final bool autoStartTimer;
   Timer? _timer;
 
+  /// Server countdown of the current start (null: untimed, or local countdown).
+  TestTimer? _serverTimer;
+
   Future<void> load() async {
+    _timer?.cancel();
+    _serverTimer = null;
     emit(const TestAttemptState());
     try {
       final paper = await _repository.paper(testId);
+      final timer = paper.timed ? await _repository.startTimer(testId) : null;
       if (isClosed) return;
+      _serverTimer = timer;
+      final now = _now();
       emit(
         TestAttemptState(
           status: AttemptStatus.inProgress,
           paper: paper,
-          remaining: paper.timeLimit,
+          remaining: timer?.remainingAt(now) ?? paper.timeLimit,
+          elapsed: timer?.elapsedAt(now) ?? Duration.zero,
         ),
       );
+      if (timer != null && timer.remainingAt(now) == Duration.zero) {
+        // Reopened after the time ran out but within the server's grace period.
+        _timeUp(now);
+        return;
+      }
       if (autoStartTimer) {
         _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
       }
@@ -132,9 +167,37 @@ class TestAttemptCubit extends Cubit<TestAttemptState> {
     }
   }
 
-  /// Advances the clock by one second; a timed attempt submits at zero.
+  /// "Start again" after the server refused a late or unstarted submission: a new start with
+  /// a fresh countdown and no answers.
+  Future<void> restart() => load();
+
+  void _timeUp(DateTime now) {
+    final timer = _serverTimer;
+    emit(
+      state.copyWith(
+        remaining: Duration.zero,
+        elapsed: timer?.elapsedAt(now) ?? state.elapsed,
+        timedOut: true,
+      ),
+    );
+    submit();
+  }
+
+  /// Advances the clock; a timed attempt submits at zero. With a server timer the time left
+  /// is recomputed from the clock, otherwise one second is counted.
   void tick() {
     if (state.status != AttemptStatus.inProgress) return;
+    final server = _serverTimer;
+    if (server != null) {
+      final now = _now();
+      final left = server.remainingAt(now);
+      if (left == Duration.zero) {
+        _timeUp(now);
+      } else {
+        emit(state.copyWith(remaining: left, elapsed: server.elapsedAt(now)));
+      }
+      return;
+    }
     final elapsed = state.elapsed + const Duration(seconds: 1);
     if (!state.timed) {
       emit(state.copyWith(elapsed: elapsed));
@@ -206,21 +269,35 @@ class TestAttemptCubit extends Cubit<TestAttemptState> {
           testId: testId,
           answers: state.answers,
           flagged: state.flagged,
-          timeTaken: paper.timed
-              ? paper.timeLimit - state.remaining
-              : state.elapsed,
+          timeTaken: switch (_serverTimer) {
+            final TestTimer t => t.elapsedAt(_now()),
+            null when paper.timed => paper.timeLimit - state.remaining,
+            null => state.elapsed,
+          },
           timedOut: state.timedOut,
         ),
       );
       if (!isClosed) emit(state.copyWith(status: AttemptStatus.submitted));
     } on Failure catch (failure) {
-      if (!isClosed) {
-        emit(
-          state.copyWith(status: AttemptStatus.inProgress, failure: failure),
-        );
+      if (isClosed) return;
+      if (isTimerRefusal(failure)) {
+        // The server no longer accepts this start; answers cannot be sent. Offer a new start.
+        _serverTimer = null;
+        emit(state.copyWith(status: AttemptStatus.expired, failure: failure));
+        return;
+      }
+      emit(state.copyWith(status: AttemptStatus.inProgress, failure: failure));
+      // Keep counting so a failed send (e.g. no network) can be retried before time is up.
+      if (autoStartTimer && !state.timedOut) {
+        _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
       }
     }
   }
+
+  /// 409 `TEST_TIME_UP` / `TEST_NOT_STARTED` from a timed submission.
+  static bool isTimerRefusal(Failure failure) =>
+      failure.code == TestRepository.timeUpCode ||
+      failure.code == TestRepository.notStartedCode;
 
   @override
   Future<void> close() {

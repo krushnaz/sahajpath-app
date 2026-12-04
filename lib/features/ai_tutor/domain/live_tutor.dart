@@ -68,10 +68,16 @@ class LiveTutorSession extends Equatable {
     required this.hasAvatar,
     required this.sourcePages,
     required this.raw,
+    this.sourceTitles = const [],
     this.presentation = TutorPresentation.avatar,
     this.typedChat = true,
     this.planName,
+    this.board = false,
   });
+
+  /// The server enabled the digital blackboard (Step 4) for this session: the page shows the
+  /// board in its bottom part and the tutor may call `write_on_board`.
+  final bool board;
 
   final String id;
 
@@ -81,8 +87,12 @@ class LiveTutorSession extends Equatable {
   final Duration voiceLeftToday;
   final bool hasAvatar;
 
-  /// Textbook pages the tutor was grounded with (shown as context, never as a citation).
+  /// Textbook pages the tutor was grounded with (older servers; shown as context, never as a
+  /// citation).
   final List<int> sourcePages;
+
+  /// Approved curriculum notes the tutor was given, e.g. "Topic: Reflection" (DEC-024).
+  final List<String> sourceTitles;
   final Map<String, dynamic> raw;
 
   /// Decided by the server from the child's plan.
@@ -100,9 +110,11 @@ class LiveTutorSession extends Equatable {
     voiceLeftToday,
     hasAvatar,
     sourcePages,
+    sourceTitles,
     presentation,
     typedChat,
     planName,
+    board,
   ];
 }
 
@@ -195,6 +207,50 @@ class LiveTutorOutcome extends Equatable {
   List<Object?> get props => [voiceUsed, voiceLeftToday, doubtsAsked, resume];
 }
 
+/// Backend result of one `write_on_board` call. [steps] are the validated steps exactly as the
+/// server returned them (`{index, role, kind, text, diagram, at}`); the tutor page draws them.
+class BoardWrite extends Equatable {
+  const BoardWrite({
+    required this.steps,
+    this.rejected = const [],
+    this.boardFull = false,
+  });
+
+  final List<Map<String, dynamic>> steps;
+
+  /// Why steps were dropped (given to the model unchanged so it can rewrite them).
+  final List<Object?> rejected;
+
+  /// The session reached its step limit; the tutor should stop writing.
+  final bool boardFull;
+
+  /// The tool output the tutor model sees.
+  Map<String, dynamic> toToolOutput() => {
+    'written': steps.length,
+    'rejected': rejected,
+    'boardFull': boardFull,
+  };
+
+  @override
+  List<Object?> get props => [steps, rejected, boardFull];
+}
+
+/// Backend result of the child's typed board answer. [verdict] is the safety verdict as the
+/// server sent it (`{action: CONTINUE|REDIRECT|END, category?, message?}`), handed to the page
+/// unchanged; [step] is the stored answer step (null when the text was flagged).
+class BoardAnswer extends Equatable {
+  const BoardAnswer({required this.verdict, this.step});
+
+  /// Sent to the page when the answer could not be checked: it keeps the text for a retry.
+  static const unavailable = BoardAnswer(verdict: {'action': 'CONTINUE'});
+
+  final Map<String, dynamic> verdict;
+  final Map<String, dynamic>? step;
+
+  @override
+  List<Object?> get props => [verdict, step];
+}
+
 /// Why a child or parent flagged a tutor reply (Play AI-generated content policy).
 enum TutorReportReason {
   wrong('WRONG'),
@@ -220,6 +276,13 @@ abstract interface class LiveTutorRepository {
 
   /// `lookup_textbook` tool: passages from the session's chapter, returned as the tool output.
   Future<Map<String, dynamic>> lookup(String sessionId, String query);
+
+  /// `write_on_board` tool (Step 4): the backend validates the tutor's steps against the fixed
+  /// templates and child-safety rules and stores them (`POST .../live-sessions/{id}/board`).
+  Future<BoardWrite> writeBoard(String sessionId, List<Object?> steps);
+
+  /// The child's typed board answer (`POST .../live-sessions/{id}/board/answer`).
+  Future<BoardAnswer> answerBoard(String sessionId, String text);
 
   /// Flags a tutor reply for review (`POST .../live-sessions/{id}/reports`). Only the reason is
   /// sent; conversation text never leaves the device for this. Works during or after a session.

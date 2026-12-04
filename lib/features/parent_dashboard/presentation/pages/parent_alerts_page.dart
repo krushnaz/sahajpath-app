@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +8,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/notifications/presentation/notification_target.dart';
 import 'package:sahajpath_app/features/parent_dashboard/domain/entities/parent_dashboard_entities.dart';
 import 'package:sahajpath_app/features/parent_dashboard/presentation/bloc/parent_dashboard_cubits.dart';
 import 'package:sahajpath_app/features/parent_dashboard/presentation/parent_dashboard_strings.dart';
@@ -27,6 +30,18 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
     ..showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _act(ParentAlert alert) async {
+    // Inbox notifications (Full Step 5): mark read, then open the server's route if known.
+    if (alert.route != null || alert.kind == AlertKind.other) {
+      unawaited(context.read<ParentAlertsCubit>().markRead(alert.id));
+      final target = notificationTarget(alert.route);
+      if (target == null) return;
+      if (target.push) {
+        context.push(target.location);
+      } else {
+        context.go(target.location);
+      }
+      return;
+    }
     switch (alert.kind) {
       case AlertKind.lowScore:
         context.go(Routes.parentReports);
@@ -45,6 +60,10 @@ class _ParentAlertsPageState extends State<ParentAlertsPage> {
               ? ParentDashboardStrings.reminderSent
               : failureMessage(l10n, failure),
         );
+      case AlertKind.homework:
+      case AlertKind.other:
+        // Inbox items only; handled above.
+        break;
     }
   }
 

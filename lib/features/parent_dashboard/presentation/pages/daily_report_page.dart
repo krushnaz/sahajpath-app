@@ -60,19 +60,20 @@ class _ReportBody extends StatelessWidget {
           headerHeight: height * 0.36,
           illustrationAlignment: const Alignment(0, 0.6),
           tags: [
-            PositionedTag(
-              left: AppSpacing.page,
-              top: 64,
-              child: FloatingTag(
-                label: ParentDashboardStrings.sentAt(report.sentAtLabel),
-                angle: 3 * math.pi / 180,
-                leading: const Icon(
-                  Icons.notifications_rounded,
-                  size: 16,
-                  color: AppColors.warning,
+            if (report.sentAtLabel.isNotEmpty)
+              PositionedTag(
+                left: AppSpacing.page,
+                top: 64,
+                child: FloatingTag(
+                  label: ParentDashboardStrings.sentAt(report.sentAtLabel),
+                  angle: 3 * math.pi / 180,
+                  leading: const Icon(
+                    Icons.notifications_rounded,
+                    size: 16,
+                    color: AppColors.warning,
+                  ),
                 ),
               ),
-            ),
           ],
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,7 +122,7 @@ class _ReportBody extends StatelessWidget {
                       child: MiniStat(
                         icon: Icons.chat_bubble_rounded,
                         color: AppColors.warning,
-                        value: '${report.doubts}',
+                        value: report.doubts == null ? '—' : '${report.doubts}',
                         label: ParentDashboardStrings.doubts,
                       ),
                     ),

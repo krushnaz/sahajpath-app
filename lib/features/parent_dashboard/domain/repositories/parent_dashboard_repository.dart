@@ -11,8 +11,13 @@ abstract interface class ParentDashboardRepository {
 
   Future<ChildTodaySummary> todaySummary(String studentId);
   Future<DailyReport> dailyReport(String studentId, DateTime date);
+
+  /// The parent's inbox, newest first (real: `GET /me/notifications`, first 50).
   Future<List<ParentAlert>> alerts();
   Future<void> markAlertsRead();
+
+  /// Marks one alert read (when the parent opens it).
+  Future<void> markAlertRead(String id);
 
   /// Sends the child an in-app study reminder.
   Future<void> remindChild(String studentId);

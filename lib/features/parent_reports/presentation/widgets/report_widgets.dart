@@ -273,3 +273,129 @@ void showServerPendingMessage(BuildContext context) {
       const SnackBar(content: Text(ParentReportsStrings.serverPending)),
     );
 }
+
+/// Homework counts of a stored report.
+class ReportHomeworkCard extends StatelessWidget {
+  const ReportHomeworkCard({super.key, required this.homework});
+
+  final HomeworkCounts homework;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, int value, {Color? color}) => Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: AppText.bodySmall.copyWith(color: AppColors.ink),
+            ),
+          ),
+          Text(
+            '$value',
+            style: AppText.labelSmall.copyWith(
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            ParentReportsStrings.homework,
+            style: AppText.label.copyWith(fontWeight: FontWeight.w700),
+          ),
+          row(ParentReportsStrings.homeworkCompleted, homework.completed),
+          row(ParentReportsStrings.homeworkOpen, homework.open),
+          row(
+            ParentReportsStrings.homeworkOverdue,
+            homework.overdue,
+            color: homework.overdue > 0 ? AppColors.danger : null,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Topic names that need support (stored report `weakTopics`).
+class ReportTopicsCard extends StatelessWidget {
+  const ReportTopicsCard({super.key, required this.topics});
+
+  final List<String> topics;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            ParentReportsStrings.needsSupportTopics,
+            style: AppText.label.copyWith(fontWeight: FontWeight.w700),
+          ),
+          for (final topic in topics) ...[
+            Gap.xs,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    topic,
+                    style: AppText.bodySmall.copyWith(color: AppColors.ink),
+                  ),
+                ),
+                const ConceptStatusBadge(status: ConceptStatus.needsSupport),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The parent tip of a stored report.
+class ReportTipCallout extends StatelessWidget {
+  const ReportTipCallout(this.tip, {super.key});
+
+  final String tip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Callout(
+      color: AppColors.primaryTint,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.light_rounded,
+            color: AppColors.primaryBright,
+            size: 22,
+          ),
+          Gap.sm,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ParentReportsStrings.tip,
+                  style: AppText.labelSmall.copyWith(color: AppColors.primary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  tip,
+                  style: AppText.bodySmall.copyWith(color: AppColors.ink),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

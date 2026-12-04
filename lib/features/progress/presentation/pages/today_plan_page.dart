@@ -29,7 +29,33 @@ class _TodayPlanView extends StatelessWidget {
 
   final TodayPlan plan;
 
+  String get _dateLabel => plan.dateLabel.isEmpty && plan.date != null
+      ? ProgressStrings.longDate(plan.date!)
+      : plan.dateLabel;
+
+  /// API plans count minutes against the daily goal; demo plans count tasks.
+  String get _doneLine => plan.goalMinutes != null
+      ? ProgressStrings.minutesDoneOf(
+          plan.studiedToday.inMinutes,
+          plan.goalMinutes!,
+        )
+      : ProgressStrings.doneOf(plan.completed, plan.total);
+
+  String? get _breakTip =>
+      plan.breakTip ??
+      (plan.breakAfterMinutes == null
+          ? null
+          : ProgressStrings.breakTip(plan.breakAfterMinutes!));
+
   void _open(BuildContext context, PlanItem item) {
+    if (item.practiceSetId != null) {
+      context.push(Routes.testIntro(item.practiceSetId!));
+      return;
+    }
+    if (item.lessonId != null) {
+      context.push(Routes.lesson(item.lessonId!));
+      return;
+    }
     final target = item.targetId;
     if (target == null) return;
     switch (item.kind) {
@@ -59,7 +85,7 @@ class _TodayPlanView extends StatelessWidget {
             padding: EdgeInsets.only(top: topInset),
             child: PageHeader(
               title: ProgressStrings.todayTitle,
-              subtitle: plan.dateLabel,
+              subtitle: _dateLabel,
             ),
           ),
         ),
@@ -87,18 +113,19 @@ class _TodayPlanView extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  ProgressStrings.doneOf(
-                                    plan.completed,
-                                    plan.total,
-                                  ),
+                                  _doneLine,
                                   style: AppText.headline,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  ProgressStrings.minutesLeft(
-                                    plan.minutesLeft,
-                                    plan.goalHours,
-                                  ),
+                                  plan.goalHours > 0
+                                      ? ProgressStrings.minutesLeft(
+                                          plan.minutesLeft,
+                                          plan.goalHours,
+                                        )
+                                      : ProgressStrings.minutesLeftToday(
+                                          plan.minutesLeft,
+                                        ),
                                   style: AppText.bodySmall,
                                 ),
                                 Gap.sm,
@@ -138,11 +165,19 @@ class _TodayPlanView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (plan.items.isEmpty) ...[
+                      Text(
+                        ProgressStrings.noPlanItems,
+                        textAlign: TextAlign.center,
+                        style: AppText.bodySmall,
+                      ),
+                      Gap.md,
+                    ],
                     for (final item in plan.items) ...[
                       _PlanTile(item: item, onTap: () => _open(context, item)),
                       Gap.xs,
                     ],
-                    if (plan.breakTip != null) ...[
+                    if (_breakTip != null) ...[
                       Gap.xxs,
                       Callout(
                         child: Row(
@@ -155,7 +190,7 @@ class _TodayPlanView extends StatelessWidget {
                             Gap.sm,
                             Expanded(
                               child: Text(
-                                plan.breakTip!,
+                                _breakTip!,
                                 style: AppText.bodySmall.copyWith(
                                   color: AppColors.ink,
                                   fontSize: 14,

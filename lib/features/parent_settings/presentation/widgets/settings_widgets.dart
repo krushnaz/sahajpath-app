@@ -73,3 +73,99 @@ Future<void> saveAndReport(BuildContext context, Future<Failure?> save) async {
   final failure = await save;
   if (context.mounted) showSaveFailure(context, failure);
 }
+
+/// Text for a failed preferences save: the server's validation message for 400/404/422 (an
+/// invalid value or a child that is not the parent's), else the generic message.
+String preferencesFailureMessage(Failure failure) =>
+    const {400, 404, 422}.contains(failure.statusCode) &&
+        failure.message.isNotEmpty
+    ? failure.message
+    : ParentSettingsStrings.saveFailed;
+
+/// Awaits a preferences save and shows the failure (validation message when there is one).
+Future<void> savePreferencesAndReport(
+  BuildContext context,
+  Future<Failure?> save,
+) async {
+  final failure = await save;
+  if (failure != null && context.mounted) {
+    showSettingsMessage(context, preferencesFailureMessage(failure));
+  }
+}
+
+/// Asks before cancelling a pending deletion; true when the parent confirms.
+Future<bool> confirmCancelDeletion(BuildContext context, String body) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text(ParentSettingsStrings.cancelDeletionTitle),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text(ParentSettingsStrings.notNow),
+        ),
+        TextButton(
+          key: const ValueKey('confirm-cancel-deletion'),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text(ParentSettingsStrings.cancelDeletion),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
+/// Red notice for a pending deletion, with a "Cancel deletion" action.
+class DeletionNotice extends StatelessWidget {
+  const DeletionNotice({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.onCancel,
+  });
+
+  final String title;
+  final String body;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Callout(
+        color: AppColors.dangerTint,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.delete_forever_rounded,
+              color: AppColors.danger,
+              size: 22,
+            ),
+            Gap.sm,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppText.labelSmall.copyWith(color: AppColors.danger),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(body, style: AppText.caption),
+                  Gap.xxs,
+                  LinkButton(
+                    key: const ValueKey('cancel-deletion'),
+                    label: ParentSettingsStrings.cancelDeletion,
+                    onPressed: onCancel,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

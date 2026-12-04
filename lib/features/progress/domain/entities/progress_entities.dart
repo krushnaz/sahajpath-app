@@ -250,16 +250,29 @@ class ChapterConcepts extends Equatable {
 }
 
 class Concept extends Equatable {
-  const Concept({required this.name, required this.note, required this.level});
+  const Concept({
+    required this.name,
+    required this.note,
+    required this.level,
+    this.percent,
+    this.revisionDue = false,
+  });
 
   final String name;
 
-  /// Last activity ("Practised today", "Missed in today's quiz").
+  /// Last activity ("Practised today", "Missed in today's quiz"). Empty from the API: the
+  /// screen then builds the note from [level], [revisionDue] and [percent].
   final String note;
   final MasteryLevel level;
 
+  /// Average of the last 3 graded results (0..100), when graded (API `score`).
+  final int? percent;
+
+  /// A spaced-revision review is due (API `revisionDue`).
+  final bool revisionDue;
+
   @override
-  List<Object?> get props => [name, note, level];
+  List<Object?> get props => [name, note, level, percent, revisionDue];
 }
 
 /// "Today's plan" read model.
@@ -274,7 +287,20 @@ class TodayPlan extends Equatable {
     required this.goalHours,
     required this.studiedToday,
     this.breakTip,
+    this.date,
+    this.goalMinutes,
+    this.breakAfterMinutes,
   });
+
+  /// Today's date (API); the screen formats it when [dateLabel] is empty.
+  final DateTime? date;
+
+  /// Daily goal in minutes (API). When set, the header shows minutes done of the goal
+  /// instead of tasks done (the API lists only the tasks still to do).
+  final int? goalMinutes;
+
+  /// Break reminder interval (API `breakAfterMinutes`); the tip uses it when [breakTip] is null.
+  final int? breakAfterMinutes;
 
   /// e.g. "Monday, 23 November".
   final String dateLabel;
@@ -306,6 +332,9 @@ class TodayPlan extends Equatable {
     goalHours,
     studiedToday,
     breakTip,
+    date,
+    goalMinutes,
+    breakAfterMinutes,
   ];
 }
 
@@ -322,7 +351,14 @@ class PlanItem extends Equatable {
     required this.state,
     this.durationLabel,
     this.targetId,
+    this.lessonId,
+    this.practiceSetId,
   });
+
+  /// Explicit targets (API): a practice set wins over a lesson. When both are null the
+  /// screen falls back to [targetId] interpreted by [kind].
+  final String? lessonId;
+  final String? practiceSetId;
 
   final String id;
   final String title;
@@ -347,5 +383,7 @@ class PlanItem extends Equatable {
     state,
     durationLabel,
     targetId,
+    lessonId,
+    practiceSetId,
   ];
 }

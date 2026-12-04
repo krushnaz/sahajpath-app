@@ -2,6 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahajpath_app/core/di/injection.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
+import 'package:sahajpath_app/features/notifications/notifications_injection.dart';
+import 'package:sahajpath_app/features/notifications/presentation/inbox_refresh.dart';
 import 'package:sahajpath_app/features/parent_dashboard/domain/repositories/parent_dashboard_repository.dart';
 import 'package:sahajpath_app/features/parent_dashboard/presentation/bloc/parent_dashboard_cubits.dart';
 import 'package:sahajpath_app/features/parent_dashboard/presentation/pages/daily_report_page.dart';
@@ -24,7 +26,12 @@ RouteBase parentAlertsTabRoute() => GoRoute(
   path: Routes.parentAlerts,
   builder: (_, _) => BlocProvider(
     create: (_) => ParentAlertsCubit(sl<ParentDashboardRepository>())..load(),
-    child: const ParentAlertsPage(),
+    // Reloads when a push arrives in the foreground or a tapped push is marked read.
+    child: ReloadOnInboxChange(
+      signal: inboxRefreshSignal(sl),
+      onRefresh: (context) => context.read<ParentAlertsCubit>().load(),
+      child: const ParentAlertsPage(),
+    ),
   ),
 );
 

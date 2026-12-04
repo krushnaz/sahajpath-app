@@ -6,6 +6,8 @@ import 'package:sahajpath_app/features/ai_tutor/domain/live_tutor.dart';
 ///   POST /students/{id}/tutor/live-sessions                  start (mints per-session tokens)
 ///   POST /students/{id}/tutor/live-sessions/{sid}/turns      child-safety check of a turn
 ///   POST /students/{id}/tutor/live-sessions/{sid}/lookup     approved textbook passages
+///   POST /students/{id}/tutor/live-sessions/{sid}/board      write_on_board (validated steps)
+///   POST /students/{id}/tutor/live-sessions/{sid}/board/answer  the child's board answer
 ///   POST /students/{id}/tutor/live-sessions/{sid}/end        voice time, tokens and cost
 class LiveTutorRepositoryImpl implements LiveTutorRepository {
   LiveTutorRepositoryImpl(this._api, this._studentId);
@@ -23,8 +25,36 @@ class LiveTutorRepositoryImpl implements LiveTutorRepository {
 
   @override
   Future<LiveTutorSession> start(LiveTutorTarget target) async {
-    final data = await _api.post(_base(), body: target.toBody());
+    final data = await _api.post(_base(), body: startBody(target));
     return parseSession(data);
+  }
+
+  /// Body of `POST .../live-sessions` (public for tests). This app version draws the digital
+  /// blackboard (Step 4), so it always asks for it; the server echoes `board` when enabled.
+  static Map<String, dynamic> startBody(LiveTutorTarget target) => {
+    ...target.toBody(),
+    'board': true,
+  };
+
+  @override
+  Future<BoardWrite> writeBoard(String sessionId, List<Object?> steps) async {
+    final data = await _api.post(
+      '${_base()}/${Uri.encodeComponent(sessionId)}/board',
+      body: {'steps': steps},
+    );
+    return parseBoardWrite(data);
+  }
+
+  @override
+  Future<BoardAnswer> answerBoard(String sessionId, String text) async {
+    final trimmed = text.trim();
+    final data = await _api.post(
+      '${_base()}/${Uri.encodeComponent(sessionId)}/board/answer',
+      body: {
+        'text': trimmed.length > 300 ? trimmed.substring(0, 300) : trimmed,
+      },
+    );
+    return parseBoardAnswer(data);
   }
 
   @override
@@ -104,6 +134,9 @@ class LiveTutorRepositoryImpl implements LiveTutorRepository {
               .map((p) => p.toInt())
               .toList()
         : const <int>[];
+    final titles = context is Map && context['sourceTitles'] is List
+        ? (context['sourceTitles'] as List).whereType<String>().toList()
+        : const <String>[];
     final plan = data['plan'];
     // Older servers send no presentation: no avatar at all means the chat view.
     final presentation = switch (data['presentation']) {
@@ -127,8 +160,40 @@ class LiveTutorRepositoryImpl implements LiveTutorRepository {
       maxDuration: Duration(seconds: maxSec.toInt()),
       voiceLeftToday: Duration(seconds: left is num ? left.toInt() : 0),
       hasAvatar: data['avatar'] is Map,
+      board: data['board'] == true,
       sourcePages: pages,
+      sourceTitles: titles,
       raw: data,
+    );
+  }
+
+  /// Public for unit tests.
+  static BoardWrite parseBoardWrite(Object? data) {
+    if (data is! Map) throw const Failure.unknown('Malformed board response.');
+    final steps = data['steps'];
+    final rejected = data['rejected'];
+    return BoardWrite(
+      steps: steps is List
+          ? [
+              for (final s in steps)
+                if (s is Map) s.cast<String, dynamic>(),
+            ]
+          : const [],
+      rejected: rejected is List ? List<Object?>.of(rejected) : const [],
+      boardFull: data['boardFull'] == true,
+    );
+  }
+
+  /// Public for unit tests. A missing verdict counts as CONTINUE (the step decides).
+  static BoardAnswer parseBoardAnswer(Object? data) {
+    if (data is! Map) throw const Failure.unknown('Malformed board answer.');
+    final verdict = data['verdict'];
+    final step = data['step'];
+    return BoardAnswer(
+      verdict: verdict is Map
+          ? verdict.cast<String, dynamic>()
+          : const {'action': 'CONTINUE'},
+      step: step is Map ? step.cast<String, dynamic>() : null,
     );
   }
 

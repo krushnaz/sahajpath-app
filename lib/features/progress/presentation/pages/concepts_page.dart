@@ -51,8 +51,13 @@ class _ConceptsViewState extends State<_ConceptsView> {
   bool _matches(Concept c) => switch (_filter) {
     _Filter.all => true,
     _Filter.needsSupport => c.level == MasteryLevel.needsSupport,
-    _Filter.toRevise => c.level == MasteryLevel.practising,
+    _Filter.toRevise => _toRevise(c),
   };
+
+  /// "To revise": a spaced-revision review is due (API), or the concept is still being
+  /// practised.
+  static bool _toRevise(Concept c) =>
+      c.revisionDue || c.level == MasteryLevel.practising;
 
   @override
   Widget build(BuildContext context) {
@@ -131,7 +136,10 @@ class _ConceptsViewState extends State<_ConceptsView> {
                       ),
                       SelectChip(
                         label: ProgressStrings.filterToRevise(
-                          counts[MasteryLevel.practising] ?? 0,
+                          data.chapters
+                              .expand((c) => c.concepts)
+                              .where(_toRevise)
+                              .length,
                         ),
                         selected: _filter == _Filter.toRevise,
                         dense: true,
@@ -242,6 +250,7 @@ class _ConceptTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final needsSupport = concept.level == MasteryLevel.needsSupport;
+    final note = ProgressStrings.conceptNote(concept);
     return AppCard(
       color: needsSupport ? AppColors.dangerTint : AppColors.background,
       borderColor: null,
@@ -259,16 +268,18 @@ class _ConceptTile extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  concept.note,
-                  style: AppText.caption.copyWith(
-                    fontSize: 13,
-                    color: needsSupport
-                        ? AppColors.danger
-                        : AppColors.textSubtle,
+                if (note.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    style: AppText.caption.copyWith(
+                      fontSize: 13,
+                      color: needsSupport
+                          ? AppColors.danger
+                          : AppColors.textSubtle,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

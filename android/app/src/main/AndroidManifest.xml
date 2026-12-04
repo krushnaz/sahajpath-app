@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <!-- Android 11 and older: route the live tutor's voice to a Bluetooth headset (SCO link). -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <!-- Push notifications (Full Step 5). Android 13+ asks the user at sign-in (firebase_messaging
+         requestPermission); firebase_messaging also declares it, this keeps it explicit. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="SahajPath"
         android:name="${applicationName}"

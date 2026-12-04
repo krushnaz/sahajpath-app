@@ -3,13 +3,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sahajpath_app/app/localization/app_localizations.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
-import 'package:sahajpath_app/features/authentication/presentation/bloc/session_cubit.dart';
+import 'package:go_router/go_router.dart';
+import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/features/parent_settings/presentation/bloc/parent_settings_cubits.dart';
 import 'package:sahajpath_app/features/parent_settings/presentation/parent_settings_strings.dart';
 import 'package:sahajpath_app/features/parent_settings/presentation/widgets/settings_widgets.dart';
 
 /// Delete the parent account and every child's data. The parent must type DELETE first.
-/// On success the session ends and the router returns to sign-in.
+/// The request runs after a 7-day cancel window (ACC-07), so on success the parent returns to
+/// Settings, which shows the pending deletion with "Cancel deletion".
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
 
@@ -34,7 +36,13 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
       listenWhen: (a, b) => a.deleted != b.deleted || a.failure != b.failure,
       listener: (context, state) {
         if (state.deleted) {
-          context.read<SessionCubit>().signOut();
+          // The account stays usable during the cancel window: back to Settings, which shows
+          // "Your account will be deleted on …" with "Cancel deletion".
+          if (context.canPop()) {
+            context.pop(true);
+          } else {
+            context.go(Routes.parentSettings);
+          }
         } else if (state.failure != null) {
           showSettingsMessage(context, failureMessage(l10n, state.failure!));
         }

@@ -174,9 +174,14 @@ class TestResult extends Equatable {
     this.questionCount,
     this.attemptId,
     this.isPractice = false,
+    this.aiMarked = false,
   });
 
   final String testId;
+
+  /// At least one written answer was marked by the AI tutor against a marking guide
+  /// (`gradingMethod: AI_RUBRIC`); opening the answer shows the feedback.
+  final bool aiMarked;
 
   /// The submitted attempt (the AI tutor reviews it). Null in demo data.
   final String? attemptId;
@@ -215,6 +220,7 @@ class TestResult extends Equatable {
     questionCount,
     attemptId,
     isPractice,
+    aiMarked,
   ];
 }
 
@@ -275,10 +281,15 @@ class AnswerReview extends Equatable {
     this.nextQuestionId,
     this.attemptId,
     this.isPractice = false,
+    this.aiMarking,
   });
 
   final String testId;
   final String questionId;
+
+  /// Feedback from AI marking of a written answer (`gradingMethod: AI_RUBRIC`). Null when the
+  /// answer was keyword-checked or is a choice question.
+  final AiMarking? aiMarking;
 
   /// The submitted attempt this answer belongs to (AI tutor review). Null in demo data.
   final String? attemptId;
@@ -338,5 +349,88 @@ class AnswerReview extends Equatable {
     nextQuestionId,
     attemptId,
     isPractice,
+    aiMarking,
+  ];
+}
+
+/// One marking-guide point judged by the AI marker.
+class AiCriterion extends Equatable {
+  const AiCriterion({
+    required this.criterion,
+    required this.met,
+    this.comment = '',
+  });
+
+  final String criterion;
+  final bool met;
+
+  /// '' when the marker gave no comment.
+  final String comment;
+
+  @override
+  List<Object?> get props => [criterion, met, comment];
+}
+
+/// The AI marker's feedback on one written answer, as the server returns it (in the child's
+/// medium, already checked by the server's child-safety rules). Never generated on the device.
+class AiMarking extends Equatable {
+  const AiMarking({
+    required this.feedback,
+    this.criteria = const [],
+    this.mistakes = const [],
+  });
+
+  final String feedback;
+  final List<AiCriterion> criteria;
+  final List<String> mistakes;
+
+  @override
+  List<Object?> get props => [feedback, criteria, mistakes];
+}
+
+/// Server countdown of a timed test (`POST .../attempts/start`). Times are server times;
+/// [clockOffset] (server minus device) corrects a wrong device clock.
+class TestTimer extends Equatable {
+  const TestTimer({
+    required this.startId,
+    required this.duration,
+    required this.startedAt,
+    required this.endsAt,
+    required this.deadlineAt,
+    this.clockOffset = Duration.zero,
+  });
+
+  final String startId;
+  final Duration duration;
+  final DateTime startedAt;
+  final DateTime endsAt;
+
+  /// Last moment the server accepts the submission (`endsAt` + grace).
+  final DateTime deadlineAt;
+  final Duration clockOffset;
+
+  DateTime serverTime(DateTime deviceNow) => deviceNow.add(clockOffset);
+
+  /// Time left at [deviceNow] by the server clock, never negative.
+  Duration remainingAt(DateTime deviceNow) {
+    final left = endsAt.difference(serverTime(deviceNow));
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Time used since the start at [deviceNow], between zero and [duration].
+  Duration elapsedAt(DateTime deviceNow) {
+    final used = serverTime(deviceNow).difference(startedAt);
+    if (used.isNegative) return Duration.zero;
+    return used > duration ? duration : used;
+  }
+
+  @override
+  List<Object?> get props => [
+    startId,
+    duration,
+    startedAt,
+    endsAt,
+    deadlineAt,
+    clockOffset,
   ];
 }

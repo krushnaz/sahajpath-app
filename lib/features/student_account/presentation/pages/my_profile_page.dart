@@ -5,6 +5,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/digital_blackboard/presentation/board_strings.dart';
 import 'package:sahajpath_app/features/student_profile/presentation/bloc/active_student_cubit.dart';
 import 'package:sahajpath_app/features/authentication/presentation/widgets/account_actions.dart';
 import 'package:sahajpath_app/features/student_account/domain/entities/account_entities.dart';
@@ -158,30 +159,35 @@ class _ProfileBody extends StatelessWidget {
                                 label: StudentAccountStrings.thisMonth,
                               ),
                             ),
-                            Gap.xs,
-                            Expanded(
-                              child: StatTile(
-                                icon: Icons.workspace_premium_rounded,
-                                iconColor: AppColors.success,
-                                value: '${profile.mastered}',
-                                label: StudentAccountStrings.mastered,
+                            if (profile.mastered case final mastered?) ...[
+                              Gap.xs,
+                              Expanded(
+                                child: StatTile(
+                                  icon: Icons.workspace_premium_rounded,
+                                  iconColor: AppColors.success,
+                                  value: '$mastered',
+                                  label: StudentAccountStrings.mastered,
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
                       Gap.xl,
-                      SectionHeader(
-                        title: StudentAccountStrings.achievements,
-                        actionLabel: StudentAccountStrings.seeAll,
-                        onAction: () => context.push(Routes.achievements),
-                      ),
-                      Gap.sm,
-                      BadgeGrid(
-                        badges: profile.badges,
-                        onTap: (_) => context.push(Routes.achievements),
-                      ),
-                      Gap.lg,
+                      // No badge row when there are no badges (real mode: not in the PRD).
+                      if (profile.badges.isNotEmpty) ...[
+                        SectionHeader(
+                          title: StudentAccountStrings.achievements,
+                          actionLabel: StudentAccountStrings.seeAll,
+                          onAction: () => context.push(Routes.achievements),
+                        ),
+                        Gap.sm,
+                        BadgeGrid(
+                          badges: profile.badges,
+                          onTap: (_) => context.push(Routes.achievements),
+                        ),
+                        Gap.lg,
+                      ],
                       SectionHeader(
                         title: StudentAccountStrings.myInterests,
                         actionLabel: StudentAccountStrings.edit,
@@ -208,6 +214,13 @@ class _ProfileBody extends StatelessWidget {
                       Gap.md,
                       SettingsGroup(
                         children: [
+                          SettingsRow(
+                            key: const ValueKey('my-profile-boards'),
+                            icon: Icons.draw_outlined,
+                            title: BoardStrings.myBoards,
+                            subtitle: BoardStrings.myBoardsSub,
+                            onTap: () => context.push(Routes.myBoards),
+                          ),
                           SettingsRow(
                             icon: Icons.translate_rounded,
                             title: StudentAccountStrings.tutorLanguage,

@@ -108,6 +108,25 @@ class ParentAlertsCubit extends LoadCubit<List<ParentAlert>> {
     }
   }
 
+  /// Marks one alert read when the parent opens it (optimistic; a failed save is ignored and
+  /// the item shows unread again on the next load).
+  Future<void> markRead(String id) async {
+    final current = state.data;
+    if (current == null) return;
+    final alert = current.where((a) => a.id == id).firstOrNull;
+    if (alert == null || alert.read) return;
+    emit(
+      LoadState.success([
+        for (final a in current) a.id == id ? a.markRead() : a,
+      ]),
+    );
+    try {
+      await _repository.markAlertRead(id);
+    } on Failure {
+      // Not worth interrupting navigation for.
+    }
+  }
+
   /// Returns null on success, or the failure to show.
   Future<Failure?> remind(String studentId) async {
     try {

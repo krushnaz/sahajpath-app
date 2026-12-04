@@ -10,17 +10,43 @@ import 'package:sahajpath_app/features/student_profile/domain/usecases/student_u
 // ── Settings tab ───────────────────────────────────────────────────────────────
 
 class ParentSettingsView extends Equatable {
-  const ParentSettingsView({required this.settings, required this.children});
+  const ParentSettingsView({
+    required this.settings,
+    required this.children,
+    this.childDeletions = const {},
+  });
 
   final ParentSettings settings;
   final List<Student> children;
 
-  ParentSettingsView copyWith(ParentSettings settings) =>
-      ParentSettingsView(settings: settings, children: children);
+  /// Children scheduled for deletion, by student id (from `GET /students`, overridden by this
+  /// session's requests and cancels).
+  final Map<String, ChildDeletion> childDeletions;
+
+  ParentSettingsView copyWith(ParentSettings settings) => ParentSettingsView(
+    settings: settings,
+    children: children,
+    childDeletions: childDeletions,
+  );
+
+  ParentSettingsView withChildDeletions(Map<String, ChildDeletion> deletions) =>
+      ParentSettingsView(
+        settings: settings,
+        children: children,
+        childDeletions: deletions,
+      );
 
   @override
-  List<Object?> get props => [settings, children];
+  List<Object?> get props => [settings, children, childDeletions];
 }
+
+/// Pending deletions of [children], by id (see [effectiveChildDeletion]).
+Map<String, ChildDeletion> _pendingDeletions(
+  List<Student> children,
+  Map<String, ChildDeletion?> sessionChanges,
+) => {
+  for (final c in children) c.id: ?effectiveChildDeletion(c, sessionChanges),
+};
 
 class ParentSettingsCubit extends LoadCubit<ParentSettingsView> {
   ParentSettingsCubit(this._repository, this._listStudents);
@@ -37,6 +63,70 @@ class ParentSettingsCubit extends LoadCubit<ParentSettingsView> {
     return ParentSettingsView(
       settings: results[0] as ParentSettings,
       children: results[1] as List<Student>,
+      childDeletions: _pendingDeletions(
+        results[1] as List<Student>,
+        _repository.childDeletions(),
+      ),
+    );
+  }
+
+  /// Cancels the pending account deletion (`DELETE /parents/me/deletion-request`); returns the
+  /// failure to show, or null.
+  Future<Failure?> cancelAccountDeletion() async {
+    if (state.data == null) return null;
+    try {
+      await _repository.cancelAccountDeletion();
+      final current = state.data;
+      if (!isClosed && current != null) {
+        emit(
+          LoadState.success(
+            current.copyWith(
+              current.settings.copyWith(
+                profile: current.settings.profile.withDeletionRequestedAt(null),
+              ),
+            ),
+          ),
+        );
+      }
+      return null;
+    } on Failure catch (failure) {
+      return failure;
+    }
+  }
+
+  /// Cancels a child's pending deletion; returns the failure to show, or null.
+  Future<Failure?> cancelChildDeletion(String studentId) async {
+    if (state.data == null) return null;
+    try {
+      await _repository.cancelChildDeletion(studentId);
+      refreshChildDeletions();
+      return null;
+    } on Failure catch (failure) {
+      return failure;
+    }
+  }
+
+  /// Reloads in place (no loading state), e.g. after the account deletion was requested on
+  /// another page. A failure keeps what is shown.
+  Future<void> refresh() async {
+    try {
+      final data = await fetch();
+      if (!isClosed) emit(LoadState.success(data));
+    } on Failure {
+      // Keep the current settings.
+    }
+  }
+
+  /// Re-reads the session's child deletions (after the child profile page changed one).
+  void refreshChildDeletions() {
+    final current = state.data;
+    if (isClosed || current == null) return;
+    emit(
+      LoadState.success(
+        current.withChildDeletions(
+          _pendingDeletions(current.children, _repository.childDeletions()),
+        ),
+      ),
     );
   }
 
@@ -68,31 +158,35 @@ class ParentSettingsCubit extends LoadCubit<ParentSettingsView> {
     }
   }
 
-  /// Optimistic toggle; reverts and returns the failure if saving fails.
-  Future<Failure?> setDailyReport(bool enabled) => _toggle(
-    (r) => r.copyWith(dailyEnabled: enabled),
-    () => _repository.setDailyReport(enabled: enabled),
-  );
-
-  Future<Failure?> setWeeklyReport(bool enabled) => _toggle(
-    (r) => r.copyWith(weeklyEnabled: enabled),
-    () => _repository.setWeeklyReport(enabled: enabled),
-  );
-
-  Future<Failure?> _toggle(
-    ReportPreferences Function(ReportPreferences) change,
-    Future<void> Function() save,
-  ) async {
+  /// Saves a preferences change (`PUT /parents/me/preferences`). Report settings change at once
+  /// (optimistic); the saved preferences then replace them. Reverts and returns the failure
+  /// (400 invalid value, 404 unknown child) if saving fails.
+  Future<Failure?> savePreferences(PreferencesUpdate update) async {
     final before = state.data;
     if (before == null) return null;
-    final reports = change(before.settings.reports);
+    final prefs = before.settings.preferences;
     emit(
       LoadState.success(
-        before.copyWith(before.settings.copyWith(reports: reports)),
+        before.copyWith(
+          before.settings.copyWith(
+            preferences: ParentPreferences(
+              reports: update.applyTo(prefs.reports),
+              children: prefs.children,
+            ),
+          ),
+        ),
       ),
     );
     try {
-      await save();
+      final saved = await _repository.updatePreferences(update);
+      if (!isClosed) {
+        final current = state.data ?? before;
+        emit(
+          LoadState.success(
+            current.copyWith(current.settings.copyWith(preferences: saved)),
+          ),
+        );
+      }
       return null;
     } on Failure catch (failure) {
       if (!isClosed) emit(LoadState.success(before));
@@ -170,13 +264,23 @@ class PrivacyCubit extends LoadCubit<PrivacyView> {
 // ── Child profile (parent view) ────────────────────────────────────────────────
 
 class ChildProfileView extends Equatable {
-  const ChildProfileView({required this.student, required this.details});
+  const ChildProfileView({
+    required this.student,
+    required this.details,
+    this.deletion,
+  });
 
   final Student student;
   final ChildDetails details;
 
+  /// The pending deletion of this child's data; null when none is known (session only).
+  final ChildDeletion? deletion;
+
+  ChildProfileView withDeletion(ChildDeletion? deletion) =>
+      ChildProfileView(student: student, details: details, deletion: deletion);
+
   @override
-  List<Object?> get props => [student, details];
+  List<Object?> get props => [student, details, deletion];
 }
 
 class ChildProfileCubit extends LoadCubit<ChildProfileView> {
@@ -199,7 +303,36 @@ class ChildProfileCubit extends LoadCubit<ChildProfileView> {
       );
     }
     final details = await _repository.childDetails(studentId);
-    return ChildProfileView(student: student, details: details);
+    return ChildProfileView(
+      student: student,
+      details: details,
+      deletion: effectiveChildDeletion(student, _repository.childDeletions()),
+    );
+  }
+
+  /// Schedules deletion of this child's data (cancellable for [deletionGraceDays]); returns the
+  /// failure to show, or null.
+  Future<Failure?> requestDeletion() =>
+      _change(() async => _repository.requestChildDeletion(studentId));
+
+  /// Cancels this child's pending deletion; returns the failure to show, or null.
+  Future<Failure?> cancelDeletion() => _change(() async {
+    await _repository.cancelChildDeletion(studentId);
+    return null;
+  });
+
+  Future<Failure?> _change(Future<ChildDeletion?> Function() call) async {
+    if (state.data == null) return null;
+    try {
+      final deletion = await call();
+      final current = state.data;
+      if (!isClosed && current != null) {
+        emit(LoadState.success(current.withDeletion(deletion)));
+      }
+      return null;
+    } on Failure catch (failure) {
+      return failure;
+    }
   }
 }
 

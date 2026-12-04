@@ -1,7 +1,13 @@
+import 'package:intl/intl.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/network/api_client.dart';
 import 'package:sahajpath_app/core/network/json_reader.dart';
+import 'package:sahajpath_app/features/notifications/data/notification_inbox_repository_impl.dart';
+import 'package:sahajpath_app/features/notifications/domain/inbox_notification.dart';
+import 'package:sahajpath_app/features/notifications/presentation/notification_target.dart';
 import 'package:sahajpath_app/features/parent_dashboard/domain/entities/parent_dashboard_entities.dart';
+import 'package:sahajpath_app/features/parent_reports/data/repositories/reports_repository_impl.dart';
+import 'package:sahajpath_app/features/parent_reports/domain/entities/report_entities.dart';
 import 'package:sahajpath_app/features/parent_dashboard/domain/repositories/parent_dashboard_repository.dart';
 import 'package:sahajpath_app/features/parent_dashboard/presentation/parent_dashboard_strings.dart';
 import 'package:sahajpath_app/features/student_profile/domain/repositories/student_repository.dart';
@@ -10,18 +16,25 @@ import 'package:sahajpath_app/features/student_profile/domain/repositories/stude
 ///   GET /parents/me            -> { name, ... }
 ///   GET /parents/me/dashboard  -> { generatedAt, children: [ChildDashboard] }
 ///
-/// The daily report, alerts and evening preview are derived from the same dashboard (there is
-/// no separate reports/alerts API yet). Reminders have no endpoint and fail with
-/// `NOT_AVAILABLE`. The response is cached briefly so one screen's calls share a request.
+/// Alerts are the parent's inbox (Full Step 5, `GET /me/notifications`, first 50, newest
+/// first): server title/body as sent, read state on the server, `route` opened on tap.
+/// The daily report and evening preview use the stored DAILY report (Full Step 6,
+/// `GET /parents/me/reports/history?type=DAILY`) when there is one, else they are derived from
+/// the dashboard. Reminders have no
+/// endpoint and fail with `NOT_AVAILABLE`. The dashboard response is cached briefly so one
+/// screen's calls share a request.
 class ParentDashboardRepositoryImpl implements ParentDashboardRepository {
   ParentDashboardRepositoryImpl(
     this._api,
     this._students, {
+    NotificationInboxRepository? inbox,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  }) : _inbox = inbox ?? NotificationInboxRepositoryImpl(_api),
+       _now = now ?? DateTime.now;
 
   final ApiClient _api;
   final StudentRepository _students;
+  final NotificationInboxRepository _inbox;
   final DateTime Function() _now;
 
   static const _cacheFor = Duration(seconds: 20);
@@ -100,6 +113,8 @@ class ParentDashboardRepositoryImpl implements ParentDashboardRepository {
 
   @override
   Future<DailyReport> dailyReport(String studentId, DateTime date) async {
+    final stored = await _storedDaily(studentId, date: date);
+    if (stored != null) return fromStoredDaily(stored);
     final child = await _child(studentId);
     final today = (await _dashboard()).today;
     bool sameDay(DateTime a) =>
@@ -123,7 +138,8 @@ class ParentDashboardRepositoryImpl implements ParentDashboardRepository {
       quizScorePercent: percents.isEmpty
           ? null
           : (percents.reduce((a, b) => a + b) / percents.length).round(),
-      doubts: 0,
+      // The dashboard has no per-day doubt count; only a stored report has one.
+      doubts: null,
       learnt: [
         for (final a in activity)
           LearntItem(
@@ -136,35 +152,43 @@ class ParentDashboardRepositoryImpl implements ParentDashboardRepository {
 
   @override
   Future<List<ParentAlert>> alerts() async {
-    final data = await _dashboard();
-    return [
-      for (final child in data.children)
-        for (final (i, alert) in child.alerts.indexed)
-          ParentAlert(
-            id: '${child.studentId}-${alert.code.name}-$i',
-            kind: alert.code == ChildAlertCode.lowScore
-                ? AlertKind.lowScore
-                : AlertKind.missedDay,
-            category: alert.code == ChildAlertCode.lowScore
-                ? AlertCategory.scores
-                : AlertCategory.study,
-            studentId: child.studentId,
-            title: ParentDashboardStrings.alertTitle(alert, child.name),
-            body: ParentDashboardStrings.alertBody(alert, child.name),
-            timeLabel: '',
-            actionLabel: alert.code == ChildAlertCode.lowScore
-                ? ParentDashboardStrings.viewReport
-                : ParentDashboardStrings.remind(child.name),
-            targetId: alert.code == ChildAlertCode.lowScore
-                ? child.recentAttempts.firstOrNull?.setId
-                : null,
-          ),
-    ];
+    final page = await _inbox.list();
+    final now = _now();
+    return [for (final n in page.items) toAlert(n, now)];
   }
 
-  /// Read state is not stored on the server yet; nothing to send.
+  /// Maps one inbox item to the Alerts card (public for tests). The kind only picks the tone
+  /// and the Study/Scores filter; the server's words are shown as sent.
+  static ParentAlert toAlert(InboxNotification n, DateTime now) {
+    final kind = switch (n.kind) {
+      'LOW_SCORE' => AlertKind.lowScore,
+      'MISSED_DAYS' || 'INACTIVE' => AlertKind.missedDay,
+      'HOMEWORK_DUE' || 'HOMEWORK_OVERDUE' => AlertKind.homework,
+      _ => AlertKind.other,
+    };
+    return ParentAlert(
+      id: n.id,
+      kind: kind,
+      category: kind == AlertKind.lowScore
+          ? AlertCategory.scores
+          : AlertCategory.study,
+      studentId: n.studentId ?? '',
+      title: n.title,
+      body: n.body,
+      timeLabel: NotificationStrings.timeLabel(n.createdAt, now),
+      actionLabel: NotificationStrings.actionFor(n.route),
+      read: n.read,
+      route: n.route,
+    );
+  }
+
   @override
-  Future<void> markAlertsRead() async {}
+  Future<void> markAlertsRead() async {
+    await _inbox.markAllRead();
+  }
+
+  @override
+  Future<void> markAlertRead(String id) => _inbox.markRead(id);
 
   @override
   Future<void> remindChild(String studentId) async => throw notAvailable;
@@ -177,20 +201,76 @@ class ParentDashboardRepositoryImpl implements ParentDashboardRepository {
       throw const Failure(code: 'NOT_FOUND', message: 'Add a child first.');
     }
     final latest = child.recentActivity.firstOrNull;
+    // The latest stored DAILY report (Full Step 6) is what the evening notification announces;
+    // before the first one exists the preview is computed from the dashboard.
+    final stored = await _storedDaily(child.studentId);
+    final daily = stored?.daily;
     return EveningSummary(
-      sentAt: _now(),
+      sentAt: stored?.createdAt ?? _now(),
       studentId: child.studentId,
+      reportId: stored?.id,
       headline: ParentDashboardStrings.dayReady(child.name),
-      body: ParentDashboardStrings.eveningBody(
-        child.todayMinutes,
-        child.averageScore,
-      ),
+      body: daily != null
+          ? ParentDashboardStrings.eveningBody(
+              daily.minutes,
+              daily.averagePercent,
+            )
+          : ParentDashboardStrings.eveningBody(
+              child.todayMinutes,
+              child.averageScore,
+            ),
       secondaryTitle: latest == null
           ? ParentDashboardStrings.nothingYet
           : ParentDashboardStrings.activityTitle(latest),
       secondaryTime: latest == null
           ? ''
           : ParentDashboardStrings.clock(latest.at.toLocal()),
+    );
+  }
+
+  /// The child's stored DAILY report for [date] (IST day), or the latest one without a date.
+  /// Null when there is none or the history cannot be read (the caller falls back to the
+  /// dashboard-derived view).
+  Future<StoredReport?> _storedDaily(String studentId, {DateTime? date}) async {
+    try {
+      final page = ReportsRepositoryImpl.parseHistory(
+        await _api.get(
+          '/parents/me/reports/history',
+          query: {
+            'childId': studentId,
+            'type': StoredReportType.daily.wire,
+            'limit': date == null ? 1 : 20,
+          },
+        ),
+      );
+      if (date == null) return page.items.firstOrNull;
+      final period = DateFormat('yyyy-MM-dd').format(date);
+      return page.items.where((r) => r.period == period).firstOrNull;
+    } on Failure {
+      return null;
+    }
+  }
+
+  /// Maps a stored DAILY report to the 8 PM daily report screen (public for tests). Chapters
+  /// and results are what was learnt; the tip is the report's tip.
+  static DailyReport fromStoredDaily(StoredReport report) {
+    final d = report.daily!;
+    return DailyReport(
+      studentId: report.studentId,
+      childName: d.childName,
+      date: d.date,
+      sentAtLabel: DateFormat('h:mm a').format(report.createdAt),
+      studiedMinutes: d.minutes,
+      goalMinutes: d.goalMinutes,
+      quizScorePercent: d.averagePercent,
+      doubts: d.doubts,
+      learnt: [
+        for (final chapter in d.chapters)
+          LearntItem(title: chapter, detail: ParentDashboardStrings.chapter),
+        for (final r in d.results)
+          LearntItem(title: r.title, detail: '${r.percent}%'),
+      ],
+      tip: report.tip.isEmpty ? null : report.tip,
     );
   }
 

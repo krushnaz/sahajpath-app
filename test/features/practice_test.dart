@@ -46,6 +46,8 @@ void main() {
   setUp(() {
     repo = _MockTestRepository();
     when(() => repo.paper('t1')).thenAnswer((_) async => _paper);
+    // No server timer: the local countdown (demo data).
+    when(() => repo.startTimer('t1')).thenAnswer((_) async => null);
     when(() => repo.submit(any())).thenAnswer((_) async {});
   });
 

@@ -10,18 +10,10 @@ import 'package:sahajpath_app/features/parent_reports/presentation/bloc/reports_
 import 'package:sahajpath_app/features/parent_reports/presentation/parent_reports_strings.dart';
 import 'package:sahajpath_app/features/parent_reports/presentation/widgets/report_widgets.dart';
 
-enum _ReportFilter { all, daily, weekly }
-
-/// Parent app → Reports tab: latest weekly report and this week's daily reports.
-class ReportsPage extends StatefulWidget {
+/// Parent app → Reports tab: child switcher (families with more than one child), latest weekly
+/// report, this week's daily reports and the saved (stored) reports.
+class ReportsPage extends StatelessWidget {
   const ReportsPage({super.key});
-
-  @override
-  State<ReportsPage> createState() => _ReportsPageState();
-}
-
-class _ReportsPageState extends State<ReportsPage> {
-  var _filter = _ReportFilter.all;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +21,7 @@ class _ReportsPageState extends State<ReportsPage> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
-        child: LoadStateView<ReportsOverviewCubit, ReportsOverview>(
+        child: LoadStateView<ReportsOverviewCubit, ReportsTabData>(
           skeleton: SkeletonLayout.list,
           // The title stays pinned; filters and reports scroll under it.
           builder: (context, data) => Column(
@@ -38,8 +30,8 @@ class _ReportsPageState extends State<ReportsPage> {
               TabTitle(
                 title: ParentReportsStrings.reportsTitle,
                 subtitle: ParentReportsStrings.childLine(
-                  data.childName,
-                  data.grade,
+                  data.overview.childName,
+                  data.overview.grade,
                 ),
               ),
               Expanded(
@@ -48,21 +40,34 @@ class _ReportsPageState extends State<ReportsPage> {
                   child: ListView(
                     padding: const EdgeInsets.only(bottom: AppSpacing.xl),
                     children: [
+                      if (data.showChildSwitcher) ...[
+                        Padding(
+                          padding: AppSpacing.pagePadding,
+                          child: _ChildSwitcher(data: data),
+                        ),
+                        Gap.sm,
+                      ],
                       Padding(
                         padding: AppSpacing.pagePadding,
                         child: Wrap(
                           spacing: AppSpacing.xs,
                           children: [
                             _chip(
-                              _ReportFilter.all,
+                              context,
+                              data,
+                              ReportFilter.all,
                               ParentReportsStrings.filterAll,
                             ),
                             _chip(
-                              _ReportFilter.daily,
+                              context,
+                              data,
+                              ReportFilter.daily,
                               ParentReportsStrings.filterDaily,
                             ),
                             _chip(
-                              _ReportFilter.weekly,
+                              context,
+                              data,
+                              ReportFilter.weekly,
                               ParentReportsStrings.filterWeekly,
                             ),
                           ],
@@ -71,7 +76,7 @@ class _ReportsPageState extends State<ReportsPage> {
                       Gap.md,
                       Padding(
                         padding: AppSpacing.pagePadding,
-                        child: _content(context, data),
+                        child: _content(data),
                       ),
                     ],
                   ),
@@ -84,35 +89,54 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  Widget _chip(_ReportFilter filter, String label) => SelectChip(
+  Widget _chip(
+    BuildContext context,
+    ReportsTabData data,
+    ReportFilter filter,
+    String label,
+  ) => SelectChip(
     label: label,
     dense: true,
-    selected: _filter == filter,
-    onTap: () => setState(() => _filter = filter),
+    selected: data.filter == filter,
+    onTap: () => context.read<ReportsOverviewCubit>().setFilter(filter),
   );
 
-  Widget _content(BuildContext context, ReportsOverview data) {
-    final showWeekly = _filter != _ReportFilter.daily;
-    final showDaily = _filter != _ReportFilter.weekly;
-    final week = data.latestWeek;
+  Widget _content(ReportsTabData data) {
+    final filter = data.filter;
+    final overview = data.overview;
+    final week = overview.latestWeek;
+    final childId = data.selectedChildId;
+    final history = data.history;
     final children = <Widget>[
-      if (showWeekly)
+      if (filter.showsWeekly)
         if (week != null)
-          _WeekBanner(week: week)
+          _WeekBanner(week: week, childId: childId)
         else
           const Text(ParentReportsStrings.noWeeklyYet),
-      if (showDaily) ...[
-        if (showWeekly) Gap.lg,
+      if (filter.showsDaily) ...[
+        if (filter.showsWeekly) Gap.lg,
         Overline(ParentReportsStrings.thisWeek, color: AppColors.textSubtle),
         Gap.sm,
-        if (data.days.isEmpty)
+        if (overview.days.isEmpty)
           const EmptyView(
             icon: Icons.description_outlined,
             title: ParentReportsStrings.noReportsYet,
             body: ParentReportsStrings.noReportsBody,
           ),
-        for (final day in data.days) ...[_DayRow(day: day), Gap.sm],
+        for (final day in overview.days) ...[
+          _DayRow(day: day, childId: childId),
+          Gap.sm,
+        ],
       ],
+      Gap.lg,
+      Overline(ParentReportsStrings.savedReports, color: AppColors.textSubtle),
+      Gap.sm,
+      if (history == null)
+        Text(ParentReportsStrings.historyFailed, style: AppText.caption)
+      else if (history.isEmpty)
+        Text(ParentReportsStrings.noSavedReports, style: AppText.caption)
+      else
+        for (final report in history) ...[_SavedRow(report: report), Gap.sm],
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,10 +145,90 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 }
 
+/// One chip per child; shown only when the family has more than one child.
+class _ChildSwitcher extends StatelessWidget {
+  const _ChildSwitcher({required this.data});
+
+  final ReportsTabData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: ParentReportsStrings.chooseChild,
+      container: true,
+      child: Wrap(
+        spacing: AppSpacing.xs,
+        runSpacing: AppSpacing.xs,
+        children: [
+          for (final child in data.children)
+            SelectChip(
+              key: ValueKey('report-child-${child.id}'),
+              label: child.name,
+              selected: child.id == data.selectedChildId,
+              onTap: () =>
+                  context.read<ReportsOverviewCubit>().selectChild(child.id),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A stored report in the history list.
+class _SavedRow extends StatelessWidget {
+  const _SavedRow({required this.report});
+
+  final StoredReport report;
+
+  @override
+  Widget build(BuildContext context) {
+    final weekly = report.type == StoredReportType.weekly;
+    return AppCard(
+      onTap: () => context.push(Routes.storedReport(report.id)),
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      child: Row(
+        children: [
+          IconTile(
+            icon: weekly ? Icons.description_rounded : Icons.today_rounded,
+            color: weekly ? AppColors.warning : AppColors.primary,
+            background: AppColors.primaryTint,
+            size: 44,
+          ),
+          Gap.sm,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  weekly
+                      ? ParentReportsStrings.savedWeeklyTitle(report)
+                      : ParentReportsStrings.savedDailyTitle(report),
+                  style: AppText.labelSmall,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  ParentReportsStrings.savedLine(report),
+                  style: AppText.caption,
+                ),
+              ],
+            ),
+          ),
+          const Icon(
+            Icons.arrow_forward_rounded,
+            size: 20,
+            color: AppColors.textSubtle,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _WeekBanner extends StatelessWidget {
-  const _WeekBanner({required this.week});
+  const _WeekBanner({required this.week, required this.childId});
 
   final WeeklyReportSummary week;
+  final String? childId;
 
   @override
   Widget build(BuildContext context) {
@@ -160,17 +264,25 @@ class _WeekBanner extends StatelessWidget {
             ],
           ),
           Gap.md,
-          Row(
+          // Wraps on narrow phones instead of overflowing.
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
             children: [
               CompactFilledButton(
                 label: ParentReportsStrings.openReport,
-                onPressed: () => context.push(Routes.weeklyReport(week.id)),
+                onPressed: () => context.push(
+                  _withChild(Routes.weeklyReport(week.id), childId),
+                ),
               ),
-              Gap.sm,
               CompactOutlinedButton(
                 label: ParentReportsStrings.pdf,
                 icon: Icons.download_rounded,
-                onPressed: () => context.push(Routes.weeklyPdf(week.id)),
+                onPressed: week.pdfAvailable
+                    ? () => context.push(
+                        _withChild(Routes.weeklyPdf(week.id), childId),
+                      )
+                    : () => showServerPendingMessage(context),
               ),
             ],
           ),
@@ -181,14 +293,16 @@ class _WeekBanner extends StatelessWidget {
 }
 
 class _DayRow extends StatelessWidget {
-  const _DayRow({required this.day});
+  const _DayRow({required this.day, required this.childId});
 
   final DailyReportSummary day;
+  final String? childId;
 
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      onTap: () => context.push(Routes.dailyReport(day.id)),
+      onTap: () =>
+          context.push(_withChild(Routes.dailyReport(day.id), childId)),
       padding: const EdgeInsets.all(AppSpacing.sm),
       child: Row(
         children: [
@@ -238,3 +352,8 @@ class _DayRow extends StatelessWidget {
     );
   }
 }
+
+/// Adds `?child=` so the opened report is for the selected child.
+String _withChild(String location, String? childId) => childId == null
+    ? location
+    : '$location?child=${Uri.encodeQueryComponent(childId)}';

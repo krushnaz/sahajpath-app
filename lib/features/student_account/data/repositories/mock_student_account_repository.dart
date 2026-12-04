@@ -263,4 +263,13 @@ class MockStudentAccountRepository implements StudentAccountRepository {
     final list = await notifications(studentId);
     _notifications[studentId] = [for (final n in list) n.markRead()];
   }
+
+  @override
+  Future<void> markNotificationRead(String studentId, String id) async {
+    await Future<void>.delayed(_latency);
+    final list = await notifications(studentId);
+    _notifications[studentId] = [
+      for (final n in list) n.id == id ? n.markRead() : n,
+    ];
+  }
 }

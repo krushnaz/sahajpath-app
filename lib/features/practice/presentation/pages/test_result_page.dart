@@ -10,6 +10,7 @@ import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/practice/domain/entities/test_entities.dart';
 import 'package:sahajpath_app/features/practice/presentation/bloc/practice_cubits.dart';
+import 'package:sahajpath_app/features/practice/presentation/discuss_with_tutor.dart';
 import 'package:sahajpath_app/features/practice/presentation/practice_strings.dart';
 import 'package:sahajpath_app/features/progress/presentation/widgets/mastery_widgets.dart';
 import 'package:sahajpath_app/features/student_profile/presentation/bloc/active_student_cubit.dart';
@@ -86,7 +87,9 @@ class _ResultView extends StatelessWidget {
             padding: AppSpacing.pagePadding,
             children: [
               _Banner(
-                label: result.autoChecked || result.correctCount != null
+                label: result.aiMarked
+                    ? PracticeStrings.checkedByAiTutor
+                    : result.autoChecked || result.correctCount != null
                     ? PracticeStrings.markedAutomatically
                     : PracticeStrings.checkedByTutor,
               ),
@@ -112,7 +115,7 @@ class _ResultView extends StatelessWidget {
                   ],
                 ),
               ),
-              if (result.autoChecked) ...[
+              if (result.autoChecked || result.aiMarked) ...[
                 Gap.sm,
                 Callout(
                   color: AppColors.primaryTint,
@@ -128,7 +131,11 @@ class _ResultView extends StatelessWidget {
                       Gap.xs,
                       Expanded(
                         child: Text(
-                          PracticeStrings.autoCheckedNote,
+                          [
+                            if (result.aiMarked) PracticeStrings.aiMarkedNote,
+                            if (result.autoChecked)
+                              PracticeStrings.autoCheckedNote,
+                          ].join(' '),
                           style: AppText.caption.copyWith(fontSize: 13),
                         ),
                       ),
@@ -245,7 +252,12 @@ class _ResultView extends StatelessWidget {
                 label: PracticeStrings.discuss,
                 trailingArrow: false,
                 leading: const Icon(Icons.chat_rounded, size: 20),
-                onPressed: () => context.push(Routes.tutorChat),
+                onPressed: () => discussWithTutor(
+                  context,
+                  setId: result.testId,
+                  attemptId: result.attemptId,
+                  isPractice: result.isPractice,
+                ),
               ),
               if (result.firstQuestionId.isNotEmpty)
                 LinkButton(

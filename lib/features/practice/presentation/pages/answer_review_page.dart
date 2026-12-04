@@ -6,6 +6,7 @@ import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
 import 'package:sahajpath_app/features/practice/domain/entities/test_entities.dart';
 import 'package:sahajpath_app/features/practice/presentation/bloc/practice_cubits.dart';
+import 'package:sahajpath_app/features/practice/presentation/discuss_with_tutor.dart';
 import 'package:sahajpath_app/features/practice/presentation/practice_strings.dart';
 
 /// One marked answer: the child's answer, each rubric point and the textbook source.
@@ -123,10 +124,13 @@ class _ReviewView extends StatelessWidget {
                 color: AppColors.textSubtle,
               ),
               Gap.xs,
-              for (final point in review.points) ...[
-                _MarkingPointTile(point: point),
-                Gap.xs,
-              ],
+              if (review.aiMarking case final ai?)
+                _AiMarkingView(marking: ai)
+              else
+                for (final point in review.points) ...[
+                  _MarkingPointTile(point: point),
+                  Gap.xs,
+                ],
               if (review.isCorrect == false &&
                   review.correctAnswer != null &&
                   review.type != QuestionType.shortAnswer) ...[
@@ -227,12 +231,161 @@ class _ReviewView extends StatelessWidget {
                 label: PracticeStrings.askWhy,
                 trailingArrow: false,
                 leading: const Icon(Icons.chat_rounded, size: 20),
-                onPressed: () => context.push(Routes.tutorChat),
+                onPressed: () => discussWithTutor(
+                  context,
+                  setId: review.testId,
+                  attemptId: review.attemptId,
+                  isPractice: review.isPractice,
+                  questionId: review.questionId,
+                ),
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// AI marking of a written answer: the tutor's feedback in simple words, each marking-guide
+/// point (✓ / ✗ with the tutor's comment) and the mistakes to fix. Text comes from the server.
+class _AiMarkingView extends StatelessWidget {
+  const _AiMarkingView({required this.marking});
+
+  final AiMarking marking;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (marking.feedback.isNotEmpty) ...[
+          Callout(
+            color: AppColors.primaryTint,
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  Icons.chat_bubble_rounded,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+                Gap.sm,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        PracticeStrings.tutorSays,
+                        style: AppText.labelSmall.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        marking.feedback,
+                        style: AppText.body.copyWith(color: AppColors.ink),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Gap.xs,
+        ],
+        for (final c in marking.criteria) ...[
+          _CriterionTile(criterion: c),
+          Gap.xs,
+        ],
+        if (marking.mistakes.isNotEmpty) ...[
+          Gap.sm,
+          const Overline(
+            PracticeStrings.thingsToFix,
+            color: AppColors.textSubtle,
+          ),
+          Gap.xs,
+          for (final m in marking.mistakes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.edit_note_rounded,
+                      size: 18,
+                      color: AppColors.warningText,
+                    ),
+                  ),
+                  Gap.xs,
+                  Expanded(
+                    child: Text(
+                      m,
+                      style: AppText.body.copyWith(color: AppColors.ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        Gap.xs,
+        Text(PracticeStrings.aiMarkedReview, style: AppText.caption),
+      ],
+    );
+  }
+}
+
+class _CriterionTile extends StatelessWidget {
+  const _CriterionTile({required this.criterion});
+
+  final AiCriterion criterion;
+
+  @override
+  Widget build(BuildContext context) {
+    final met = criterion.met;
+    final fg = met ? AppColors.success : AppColors.danger;
+    return Semantics(
+      label: PracticeStrings.criterionLabel(criterion.criterion, met),
+      excludeSemantics: true,
+      child: Callout(
+        color: met ? AppColors.successTint : AppColors.dangerTint,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              met ? Icons.check_circle_rounded : Icons.cancel_rounded,
+              size: 20,
+              color: fg,
+            ),
+            Gap.sm,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    criterion.criterion,
+                    style: AppText.labelSmall.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  if (criterion.comment.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      criterion.comment,
+                      style: AppText.caption.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

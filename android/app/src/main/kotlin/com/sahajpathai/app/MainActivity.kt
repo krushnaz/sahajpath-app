@@ -137,6 +137,46 @@ class MainActivity : FlutterActivity() {
                     }
                 }
             }
+        // Payments checkout (Razorpay in a WebView): UPI app links (upi://, intent://, tez://,
+        // phonepe://, paytmmp://…) are handed to Android here instead of loading in the WebView.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sahajpath/external_app")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "openExternal" -> result.success(openExternal(call.argument<String>("url")))
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /**
+     * Opens a payment-app link. `intent://` links are parsed with URI_INTENT_SCHEME and stripped of
+     * any explicit component/selector; every intent is BROWSABLE, so only activities that accept
+     * links from a browser can be started. Returns false when no app can handle it.
+     */
+    private fun openExternal(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        // Payment-app schemes only (same list as checkout_navigation.dart); anything else is refused.
+        val scheme = url.substringBefore(':').lowercase()
+        if (scheme !in PAYMENT_SCHEMES) return false
+        return try {
+            val intent = if (url.startsWith("intent:", ignoreCase = true)) {
+                Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
+                    component = null
+                    selector = null
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+            }
+            intent.addCategory(Intent.CATEGORY_BROWSABLE)
+            startActivity(intent)
+            true
+        } catch (e: android.content.ActivityNotFoundException) {
+            false
+        } catch (e: java.net.URISyntaxException) {
+            false
+        } catch (e: SecurityException) {
+            false
+        }
     }
 
     private val audio: AudioManager
@@ -398,6 +438,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
+        /** Payment-app link schemes the checkout page may hand to Android (matches checkout_navigation.dart). */
+        val PAYMENT_SCHEMES = setOf("upi", "intent", "tez", "gpay", "phonepe", "paytmmp", "paytm", "bhim", "credpay")
+
         /** How long a Bluetooth headset gets to open its voice link before the speaker is used. */
         const val BT_WAIT_MS = 2500L
 

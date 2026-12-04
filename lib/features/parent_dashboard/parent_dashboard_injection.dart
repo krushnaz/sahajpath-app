@@ -17,7 +17,7 @@ void registerParentDashboardFeature(
     );
   } else {
     sl.registerLazySingleton<ParentDashboardRepository>(
-      () => ParentDashboardRepositoryImpl(sl(), sl()),
+      () => ParentDashboardRepositoryImpl(sl(), sl(), inbox: sl()),
     );
   }
 }

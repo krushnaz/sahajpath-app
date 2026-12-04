@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/features/ai_tutor/data/tutor_audio_route.dart';
 import 'package:sahajpath_app/features/ai_tutor/domain/live_tutor.dart';
+import 'package:sahajpath_app/features/digital_blackboard/presentation/board_strings.dart';
 
 enum LivePhase {
   /// Asking for the microphone and creating the session on the backend.
@@ -51,9 +52,15 @@ class LiveTutorState extends Equatable {
     this.notice,
     this.failure,
     this.outcome,
+    this.boardFraction,
   });
 
   final LivePhase phase;
+
+  /// Share of the tutor page (from the bottom) used by the digital blackboard (Step 4), as the
+  /// page reports it (`boardLayout`). Null without a board. App UI drawn over the page (the
+  /// robot, captions) keeps to the part above it so the board and its answer box stay usable.
+  final double? boardFraction;
 
   /// The tutor page to load. Set as soon as the microphone is allowed, so the page loads while
   /// the session is being created (it holds no data; the session reaches it by the bridge).
@@ -92,7 +99,9 @@ class LiveTutorState extends Equatable {
     String? notice,
     Failure? failure,
     LiveTutorOutcome? outcome,
+    double? boardFraction,
   }) => LiveTutorState(
+    boardFraction: boardFraction ?? this.boardFraction,
     phase: phase ?? this.phase,
     pageUrl: pageUrl ?? this.pageUrl,
     session: session ?? this.session,
@@ -117,6 +126,7 @@ class LiveTutorState extends Equatable {
     notice,
     failure,
     outcome,
+    boardFraction,
   ];
 }
 
@@ -285,6 +295,13 @@ class LiveTutorCubit extends Cubit<LiveTutorState> {
         );
       case 'tool':
         await _onTool(msg);
+      case 'boardAnswer':
+        await _onBoardAnswer(msg['text']);
+      case 'boardLayout':
+        final f = msg['boardFraction'];
+        if (f is num && f > 0 && f < 1) {
+          emit(state.copyWith(boardFraction: f.toDouble()));
+        }
       case 'usage':
         final usage = msg['usage'];
         if (usage is Map<String, dynamic>) _usage = LiveUsage.fromJson(usage);
@@ -371,7 +388,14 @@ class LiveTutorCubit extends Cubit<LiveTutorState> {
     final session = state.session;
     if (!_pageReady || session == null || _startSent) return;
     _startSent = true;
-    unawaited(_send({'type': 'start', 'session': session.raw}));
+    unawaited(
+      _send({
+        'type': 'start',
+        'session': session.board
+            ? {...session.raw, 'boardLabels': BoardStrings.liveLabels}
+            : session.raw,
+      }),
+    );
   }
 
   void _onPageState(String? value) {
@@ -457,22 +481,84 @@ class LiveTutorCubit extends Cubit<LiveTutorState> {
     final session = state.session;
     final callId = msg['callId'];
     if (session == null || callId is! String) return;
-    Map<String, dynamic> output;
-    if (msg['name'] != 'lookup_textbook') {
-      output = {'error': 'Unknown tool.'};
-    } else {
-      final args = msg['args'];
-      final query = args is Map ? (args['query'] as String? ?? '') : '';
-      try {
-        output = await _repo.lookup(session.id, query);
-      } on Failure {
-        output = {
-          'passages': <Object>[],
-          'note': 'The textbook could not be checked right now. Say so kindly; do not guess.',
-        };
-      }
+    final args = msg['args'];
+    switch (msg['name']) {
+      case 'lookup_textbook':
+        final query = args is Map ? (args['query'] as String? ?? '') : '';
+        Map<String, dynamic> output;
+        try {
+          output = await _repo.lookup(session.id, query);
+        } on Failure {
+          output = {
+            'passages': <Object>[],
+            'note': 'The textbook could not be checked right now. Say so kindly; do not guess.',
+          };
+        }
+        await _send({'type': 'toolResult', 'callId': callId, 'output': output});
+      case 'write_on_board':
+        // Only the backend-validated steps are drawn; nothing from the model goes straight to
+        // the board.
+        final steps = args is Map && args['steps'] is List
+            ? args['steps'] as List
+            : const <Object?>[];
+        try {
+          final written = await _repo.writeBoard(session.id, steps);
+          await _send({
+            'type': 'toolResult',
+            'callId': callId,
+            'output': written.toToolOutput(),
+            'board': written.steps,
+          });
+        } on Failure {
+          await _send({
+            'type': 'toolResult',
+            'callId': callId,
+            'output': {'error': 'board unavailable'},
+          });
+        }
+      default:
+        // An unknown tool still gets an answer, so the conversation continues.
+        await _send({
+          'type': 'toolResult',
+          'callId': callId,
+          'output': {'error': 'Unknown tool.'},
+        });
     }
-    await _send({'type': 'toolResult', 'callId': callId, 'output': output});
+  }
+
+  /// The child's typed board answer: stored and safety-checked by the backend before the page
+  /// speaks it to the tutor. On a network error the page keeps the text for a retry.
+  Future<void> _onBoardAnswer(Object? raw) async {
+    final session = state.session;
+    final text = raw is String ? raw.trim() : '';
+    if (session == null || text.isEmpty) return;
+    BoardAnswer result;
+    try {
+      result = await _repo.answerBoard(session.id, text);
+    } on Failure {
+      result = BoardAnswer.unavailable;
+    }
+    if (isClosed) return;
+    final action = result.verdict['action'];
+    final message = result.verdict['message'];
+    if (action == 'CONTINUE' && result.step != null) {
+      _studentTurns++;
+      emit(
+        state.copyWith(
+          lines: [
+            ...state.lines,
+            LiveLine(fromStudent: true, text: text),
+          ],
+        ),
+      );
+    } else if ((action == 'REDIRECT' || action == 'END') && message is String) {
+      emit(state.copyWith(notice: message));
+    }
+    await _send({
+      'type': 'boardAnswerResult',
+      'step': result.step,
+      'verdict': result.verdict,
+    });
   }
 
   Future<void> _send(Map<String, dynamic> message) async {

@@ -10,13 +10,17 @@ import 'package:sahajpath_app/features/progress/domain/entities/progress_entitie
 /// Practice sets and graded attempts (docs/API_DOCUMENTATION.md, "Student practice"):
 ///   GET  /students/:id/practice-sets                 -> { items }
 ///   GET  /students/:id/practice-sets/:setId          -> set + questions (no answer keys)
+///   POST /students/:id/practice-sets/:setId/attempts/start -> TestStart (timed sets, Full Step 3)
 ///   POST /students/:id/practice-sets/:setId/attempts -> AttemptDetail (graded on the server)
 ///   GET  /students/:id/attempts?setId=&limit=1       -> { data, nextCursor }
 ///   GET  /students/:id/attempts/:attemptId           -> AttemptDetail
 ///
 /// The app's "test id" is the practice set id. Marking is synchronous, so there is no marking
 /// stream ([liveMarking] is false) and the result comes straight from the POST response.
-/// Short answers are keyword-checked by the server (`autoChecked`), never by the client.
+/// Short answers are marked by the server: by the AI marker against a marking guide
+/// (`gradingMethod: AI_RUBRIC`, with `aiMarking` feedback) or by keywords (`KEYWORD_MATCH`),
+/// never by the client. Timed sets must be started first; a late or unstarted submission
+/// fails with 409 `TEST_TIME_UP` / `TEST_NOT_STARTED`.
 class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
   PracticeRepositoryImpl(this._api, this._studentId, {DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -200,6 +204,40 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
   }
 
   @override
+  Future<TestTimer?> startTimer(String testId) async {
+    final sent = _now();
+    final body = await _api.post('${_set(testId)}/attempts/start');
+    final received = _now();
+    // Device time at which the server read its clock: the middle of the round trip.
+    return parseTimer(
+      body,
+      sent.add(
+        Duration(microseconds: received.difference(sent).inMicroseconds ~/ 2),
+      ),
+    );
+  }
+
+  /// `TestStart` → timer; [deviceAt] is the device time matching `serverNow` (public for tests).
+  static TestTimer parseTimer(Object? body, DateTime deviceAt) {
+    final t = Json.map(body, 'test start');
+    DateTime time(String key) =>
+        Json.date(t, key) ??
+        (throw Failure.unknown('Malformed response ($key).'));
+    final serverNow = Json.date(t, 'serverNow');
+    final endsAt = time('endsAt');
+    return TestTimer(
+      startId: Json.str(t, 'startId'),
+      duration: Duration(minutes: Json.integer(t, 'durationMinutes', 0)),
+      startedAt: time('startedAt'),
+      endsAt: endsAt,
+      deadlineAt: Json.date(t, 'deadlineAt') ?? endsAt,
+      clockOffset: serverNow == null
+          ? Duration.zero
+          : serverNow.difference(deviceAt),
+    );
+  }
+
+  @override
   Future<void> submit(TestSubmission submission) async {
     final set = _papers[submission.testId] ?? await paper(submission.testId);
     final body = await _api.post(
@@ -264,6 +302,12 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
           (x) => questionType(Json.strOrNull(x, 'type')).isWritten == written,
         )
         .fold<num>(0, (s, x) => s + Json.number(x, key, 0));
+    final aiMarked = answers.any(_aiMarked);
+    // AI-marked answers are also flagged `autoChecked`; only keyword marking gets the
+    // "looked for key words" note.
+    final keywordChecked =
+        answers.any((x) => Json.boolean(x, 'autoChecked') && !_aiMarked(x)) ||
+        (!aiMarked && Json.boolean(a, 'hasAutoCheckedAnswers'));
     return TestResult(
       testId: setId,
       attemptId: Json.strOrNull(a, 'id'),
@@ -275,7 +319,8 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
       writtenScore: sum(true, 'marksAwarded'),
       writtenTotal: sum(true, 'marks'),
       timeTaken: Duration(seconds: Json.integer(a, 'durationSec', 0)),
-      autoChecked: Json.boolean(a, 'hasAutoCheckedAnswers'),
+      autoChecked: keywordChecked,
+      aiMarked: aiMarked,
       correctCount: Json.integer(a, 'correctCount', 0),
       questionCount: Json.integer(a, 'questionCount', answers.length),
       firstQuestionId: answers.isEmpty
@@ -351,8 +396,13 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
     final keywords = Json.strings(x['keywords']);
     final matched = Json.strings(x['matchedKeywords']).toSet();
 
+    final aiMarking = _aiMarked(x) ? parseAiMarking(x['aiMarking']) : null;
+
     final List<MarkingPoint> points;
-    if (type == QuestionType.shortAnswer && keywords.isNotEmpty) {
+    if (aiMarking != null) {
+      // The AI marker's criteria are shown instead (no per-point marks in the response).
+      points = const [];
+    } else if (type == QuestionType.shortAnswer && keywords.isNotEmpty) {
       final hits = keywords.where(matched.contains).length;
       points = [
         for (final k in keywords)
@@ -403,10 +453,41 @@ class PracticeRepositoryImpl implements PracticeRepository, TestRepository {
       isCorrect: isCorrect,
       correctAnswer: correct.isEmpty ? null : correct,
       explanation: explanation.isEmpty ? null : explanation,
-      autoChecked: Json.boolean(x, 'autoChecked'),
+      autoChecked: aiMarking == null && Json.boolean(x, 'autoChecked'),
+      aiMarking: aiMarking,
       nextQuestionId: index + 1 < answers.length
           ? Json.strOrNull(answers[index + 1], 'questionId')
           : null,
+    );
+  }
+
+  static bool _aiMarked(Map<String, dynamic> answer) =>
+      Json.strOrNull(answer, 'gradingMethod') == 'AI_RUBRIC' &&
+      answer['aiMarking'] is Map;
+
+  /// `aiMarking` of one answer (public for tests). Null when missing or without feedback.
+  static AiMarking? parseAiMarking(Object? value) {
+    if (value is! Map) return null;
+    final m = Json.map(value);
+    final feedback = (Json.strOrNull(m, 'feedback') ?? '').trim();
+    final criteria = [
+      for (final c in Json.list(m['criteria']))
+        if ((Json.strOrNull(c, 'criterion') ?? '').trim().isNotEmpty)
+          AiCriterion(
+            criterion: Json.str(c, 'criterion').trim(),
+            met: Json.boolean(c, 'met'),
+            comment: (Json.strOrNull(c, 'comment') ?? '').trim(),
+          ),
+    ];
+    final mistakes = [
+      for (final s in Json.strings(m['mistakes']))
+        if (s.trim().isNotEmpty) s.trim(),
+    ];
+    if (feedback.isEmpty && criteria.isEmpty) return null;
+    return AiMarking(
+      feedback: feedback,
+      criteria: criteria,
+      mistakes: mistakes,
     );
   }
 
