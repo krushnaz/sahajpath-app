@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -21,12 +19,10 @@ abstract final class AccountActions {
   static const signOutBody =
       'Everyone on this phone will be signed out. You’ll need the parent’s mobile number and an SMS code to sign in again.';
   static const cancel = 'Cancel';
-  static const gateTitle = 'Grown-ups only';
+  static const gateTitle = 'Switch to the parent account?';
   static const gateBody =
-      'The parent dashboard is for parents. Ask a grown-up to answer this.';
-  static String gateQuestion(int a, int b) => 'What is $a × $b?';
-  static const gateWrong = 'Not quite — try this one.';
-  static const gateOpen = 'Open parent dashboard';
+      'The parent dashboard is for parents. Continue only if you are the parent.';
+  static const gateOpen = 'Continue';
 
   /// Back to "Who's learning today?". A child's PIN session ends without signing the parent
   /// out; on a parent session the chosen child is simply cleared. The router redirect then
@@ -43,11 +39,11 @@ abstract final class AccountActions {
     }
   }
 
-  /// From the child app to the parent dashboard, behind a grown-ups check so a child cannot
-  /// open parent settings on their own. On a child's PIN session the parent session (kept on
+  /// From the child app to the parent dashboard, after a confirmation (owner decision
+  /// 5 Dec 2026: no maths question). On a child's PIN session the parent session (kept on
   /// this device) becomes current again.
   ///
-  /// This is a parental gate, not authentication; a parent PIN is the proper control and is an
+  /// This is a confirmation, not authentication; a parent PIN is the proper control and is an
   /// open product decision (docs/progress/current-task.md).
   static Future<void> openParentDashboard(BuildContext context) =>
       _asParent(context, Routes.parentHome, body: gateBody);
@@ -55,7 +51,7 @@ abstract final class AccountActions {
   /// "Edit" on the child's own profile. Editing a profile (`PATCH /students/:id`) is
   /// parent-only, so:
   /// - on a parent session the edit form opens straight away (parent token);
-  /// - on a child's PIN session a grown-up passes the gate, the parent session kept on this
+  /// - on a child's PIN session the parent confirms, the parent session kept on this
   ///   device becomes current again, and the parent's edit form for this child opens.
   ///
   /// Returns true when the form was opened in place and saved (the caller reloads).
@@ -77,9 +73,9 @@ abstract final class AccountActions {
   }
 
   static const gateEditBody =
-      'Profile changes are made by a parent. Ask a grown-up to answer this.';
+      'Profile changes are made by a parent. Continue only if you are the parent.';
 
-  /// Grown-ups check, then switch to the parent session (if on a child's PIN session) and go
+  /// Confirmation, then switch to the parent session (if on a child's PIN session) and go
   /// to [destination]. Without a parent session on this device, switchProfile signs out.
   static Future<void> _asParent(
     BuildContext context,
@@ -91,7 +87,13 @@ abstract final class AccountActions {
     final passed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _ParentGateSheet(body: body),
+      builder: (_) => _ConfirmSheet(
+        icon: Icons.family_restroom_rounded,
+        color: AppColors.primary,
+        title: gateTitle,
+        body: body,
+        confirmLabel: gateOpen,
+      ),
     );
     if (!(passed ?? false)) return;
     if (!(session.state.session?.isParent ?? false)) {
@@ -170,131 +172,6 @@ class _ConfirmSheet extends StatelessWidget {
                 color: AppColors.inkSoft,
                 onPressed: () => Navigator.pop(context, false),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "Grown-ups only" check: a two-digit multiplication answered on the app's number pad.
-class _ParentGateSheet extends StatefulWidget {
-  const _ParentGateSheet({required this.body});
-
-  final String body;
-
-  @override
-  State<_ParentGateSheet> createState() => _ParentGateSheetState();
-}
-
-class _ParentGateSheetState extends State<_ParentGateSheet> {
-  final _random = Random();
-  late int _a;
-  late int _b;
-  var _answer = '';
-  var _wrong = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _newQuestion();
-  }
-
-  void _newQuestion() {
-    _a = 6 + _random.nextInt(4); // 6..9
-    _b = 6 + _random.nextInt(4);
-    _answer = '';
-  }
-
-  void _digit(String d) {
-    if (_answer.length >= 2) return;
-    setState(() {
-      _wrong = false;
-      _answer += d;
-    });
-    if (_answer.length == 2) {
-      if (int.parse(_answer) == _a * _b) {
-        Navigator.pop(context, true);
-      } else {
-        setState(() {
-          _wrong = true;
-          _newQuestion();
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          0,
-          AppSpacing.page,
-          AppSpacing.md,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const IconTile(
-              icon: Icons.family_restroom_rounded,
-              color: AppColors.primary,
-              size: 52,
-            ),
-            Gap.md,
-            Text(AccountActions.gateTitle, style: AppText.titleLarge),
-            Gap.xs,
-            Text(widget.body, style: AppText.bodySmall),
-            Gap.lg,
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    AccountActions.gateQuestion(_a, _b),
-                    style: AppText.title,
-                  ),
-                ),
-                Container(
-                  width: 88,
-                  height: 52,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.sm),
-                    border: Border.all(
-                      color: _wrong ? AppColors.danger : AppColors.primary,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Text(_answer, style: AppText.headline),
-                ),
-              ],
-            ),
-            SizedBox(
-              height: 22,
-              child: _wrong
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        AccountActions.gateWrong,
-                        style: AppText.caption.copyWith(
-                          color: AppColors.danger,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            Gap.xs,
-            NumberPad(
-              onDigit: _digit,
-              onBackspace: () => setState(() {
-                if (_answer.isNotEmpty) {
-                  _answer = _answer.substring(0, _answer.length - 1);
-                }
-              }),
             ),
           ],
         ),

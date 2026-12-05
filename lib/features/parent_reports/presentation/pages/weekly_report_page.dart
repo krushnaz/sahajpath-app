@@ -22,11 +22,17 @@ class WeeklyReportPage extends StatelessWidget {
         report: report,
         onDownload: report.pdfAvailable
             ? () => context.push(Routes.weeklyPdf(report.id))
-            : () => showServerPendingMessage(context),
+            : () => _sayUseSaved(context),
       ),
     );
   }
 }
+
+void _sayUseSaved(BuildContext context) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(
+    const SnackBar(content: Text(ParentReportsStrings.shareFromSaved)),
+  );
 
 /// The weekly report layout, fed either by the live view or by a stored WEEKLY report
 /// ([stored] adds the tip, homework and topics that need support).
@@ -35,11 +41,15 @@ class WeeklyReportView extends StatelessWidget {
     super.key,
     required this.report,
     required this.onDownload,
+    this.onShare,
     this.stored,
   });
 
   final WeeklyReport report;
   final VoidCallback onDownload;
+
+  /// Null on the live week view (no PDF file there): Share explains where to find it.
+  final VoidCallback? onShare;
   final StoredReport? stored;
 
   @override
@@ -58,7 +68,7 @@ class WeeklyReportView extends StatelessWidget {
             icon: Icons.share_outlined,
             tooltip: ParentReportsStrings.share,
             size: 52,
-            onPressed: () => showServerPendingMessage(context),
+            onPressed: onShare ?? () => _sayUseSaved(context),
           ),
           Gap.sm,
           CompactFilledButton(

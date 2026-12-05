@@ -8,7 +8,9 @@ abstract final class AppConfig {
   static const apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     // defaultValue: 'https://api.sahajpathai.com/api/v1',
-        defaultValue: 'http://127.0.0.1:4000/api/v1',
+        // defaultValue: 'http://127.0.0.1:4000/api/v1',
+                defaultValue: 'http://192.168.1.9:4000/api/v1',
+
 
   );
 

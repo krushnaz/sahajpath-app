@@ -13,63 +13,80 @@ import 'package:sahajpath_app/features/tutor_intro/presentation/tutor_intro_stri
 class WarmupIntroPage extends StatelessWidget {
   const WarmupIntroPage({super.key});
 
+  /// Back or skip: to the previous screen, or home when the warm-up was opened directly
+  /// (after child setup there is nothing behind it). The starting check stays optional.
+  static void leave(BuildContext context) =>
+      context.canPop() ? context.pop() : context.go(Routes.home);
+
   @override
   Widget build(BuildContext context) {
     final height = MediaQuery.sizeOf(context).height;
-    return LoadStateView<WarmupIntroCubit, List<WarmupSubject>>(
-      skeleton: SkeletonLayout.detail,
-      builder: (context, subjects) {
-        final minutes = subjects.fold<int>(0, (sum, s) => sum + s.minutes);
-        return IllustratedScaffold(
-          illustration: AppAssets.warmupRocket,
-          headerColor: AppColors.headerCream,
-          headerHeight: height * 0.3,
-          illustrationFit: BoxFit.cover,
-          illustrationAlignment: const Alignment(0.4, 0.5),
-          leading: const AppBackButton(),
-          tags: const [
-            PositionedTag(
-              left: AppSpacing.page,
-              top: 64,
-              child: FloatingTag(
-                label: TutorIntroStrings.noPressure,
-                angle: 0.05,
-                leading: Text('😊', style: TextStyle(fontSize: 14)),
-              ),
-            ),
-          ],
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const AccentHeadline([
-                TutorIntroStrings.warmupTitleA,
-                TutorIntroStrings.warmupTitleB,
-              ]),
-              Gap.xs,
-              Text(TutorIntroStrings.warmupBody, style: AppText.body),
-              Gap.md,
-              for (var i = 0; i < subjects.length; i++) ...[
-                if (i > 0) Gap.xs,
-                _SubjectRow(subject: subjects[i], upNext: i == 0),
-              ],
-            ],
-          ),
-          bottom: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              PrimaryButton(
-                label: TutorIntroStrings.startWarmup,
-                onPressed: () => context.push(Routes.warmupQuiz),
-              ),
-              Gap.xs,
-              Text(
-                TutorIntroStrings.aboutMinutes(minutes),
-                style: AppText.caption,
-              ),
-            ],
-          ),
-        );
+    return PopScope(
+      // System back: same as the back button (never closes the app from here).
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.go(Routes.home);
       },
+      child: LoadStateView<WarmupIntroCubit, List<WarmupSubject>>(
+        skeleton: SkeletonLayout.detail,
+        builder: (context, subjects) {
+          final minutes = subjects.fold<int>(0, (sum, s) => sum + s.minutes);
+          return IllustratedScaffold(
+            illustration: AppAssets.warmupRocket,
+            headerColor: AppColors.headerCream,
+            headerHeight: height * 0.3,
+            illustrationFit: BoxFit.cover,
+            illustrationAlignment: const Alignment(0.4, 0.5),
+            leading: AppBackButton(onPressed: () => leave(context)),
+            tags: const [
+              PositionedTag(
+                left: AppSpacing.page,
+                top: 64,
+                child: FloatingTag(
+                  label: TutorIntroStrings.noPressure,
+                  angle: 0.05,
+                  leading: Text('😊', style: TextStyle(fontSize: 14)),
+                ),
+              ),
+            ],
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const AccentHeadline([
+                  TutorIntroStrings.warmupTitleA,
+                  TutorIntroStrings.warmupTitleB,
+                ]),
+                Gap.xs,
+                Text(TutorIntroStrings.warmupBody, style: AppText.body),
+                Gap.md,
+                for (var i = 0; i < subjects.length; i++) ...[
+                  if (i > 0) Gap.xs,
+                  _SubjectRow(subject: subjects[i], upNext: i == 0),
+                ],
+              ],
+            ),
+            bottom: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PrimaryButton(
+                  label: TutorIntroStrings.startWarmup,
+                  onPressed: () => context.push(Routes.warmupQuiz),
+                ),
+                Gap.xs,
+                Text(
+                  TutorIntroStrings.aboutMinutes(minutes),
+                  style: AppText.caption,
+                ),
+                LinkButton(
+                  label: TutorIntroStrings.skipForNow,
+                  style: AppText.label,
+                  onPressed: () => context.go(Routes.home),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

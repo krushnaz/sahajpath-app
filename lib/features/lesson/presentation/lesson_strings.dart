@@ -20,7 +20,8 @@ abstract final class LessonStrings {
   static const askADoubt = 'Ask AI Tutor';
   static const play = 'Play';
   static const pause = 'Pause';
-  static const mute = 'Sound';
+  static const mute = 'Turn sound off';
+  static const unmute = 'Turn sound on';
   static const fullscreen = 'Full screen';
   static const exitFullscreen = 'Exit full screen';
   static const noNotes = 'Notes for this lesson appear here.';

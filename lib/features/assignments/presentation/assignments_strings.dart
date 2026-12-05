@@ -7,6 +7,8 @@ abstract final class AssignmentsStrings {
   // Child.
   static const homework = 'Homework';
   static const seeAll = 'See all';
+  static const myHomework = 'My homework';
+  static const myHomeworkBody = 'Work from your parent or tutor';
   static const toDo = 'To do';
   static const doneRecently = 'Done recently';
   static const emptyTitle = 'No homework right now';

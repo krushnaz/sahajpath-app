@@ -1,3 +1,4 @@
+import 'package:sahajpath_app/core/network/server_url.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/network/api_client.dart';
 import 'package:sahajpath_app/core/network/json_reader.dart';
@@ -87,7 +88,7 @@ class PaymentsRepositoryImpl implements PaymentsRepository {
       amountPaise: Json.integer(data, 'amountPaise'),
       currency: Json.strOrNull(data, 'currency') ?? 'INR',
       keyId: Json.strOrNull(data, 'keyId') ?? '',
-      checkoutUrl: url,
+      checkoutUrl: onApiServer(url),
     );
   }
 

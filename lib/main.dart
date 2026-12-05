@@ -14,6 +14,8 @@ Future<void> main() async {
   // screen), with visible dark icons until the first screen applies its own style.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(AppTheme.systemBars);
+  // Phone layouts are portrait; only the lesson video's full screen turns landscape (and back).
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   // Native renderer for the animated Sahaj tutor. If it cannot start (rare devices), the tutor
   // sheet falls back to its voice-only look.
   await RiveNative.init();

@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
@@ -8,6 +6,7 @@ import 'package:sahajpath_app/features/parent_reports/domain/entities/report_ent
 import 'package:sahajpath_app/features/parent_reports/presentation/bloc/reports_cubits.dart';
 import 'package:sahajpath_app/features/parent_reports/presentation/pages/weekly_report_page.dart';
 import 'package:sahajpath_app/features/parent_reports/presentation/parent_reports_strings.dart';
+import 'package:sahajpath_app/features/parent_reports/presentation/report_pdf_actions.dart';
 import 'package:sahajpath_app/features/parent_reports/presentation/widgets/report_widgets.dart';
 
 /// A stored daily or weekly report (Full Step 6), opened from the report history or from the
@@ -24,37 +23,13 @@ class StoredReportPage extends StatelessWidget {
         (_, final weekly?) => WeeklyReportView(
           report: weekly,
           stored: report,
-          onDownload: () => openReportPdf(context, report),
+          onDownload: () => ReportPdfActions.download(context, report),
+          onShare: () => ReportPdfActions.share(context, report),
         ),
         _ => const SizedBox.shrink(),
       },
     );
   }
-}
-
-/// Opens the PDF of a stored report: "coming soon" while the server has none (also on 404).
-///
-/// The app has no URL-launcher package, so an available PDF's short-lived link is copied for the
-/// parent to open in a browser.
-// TODO(full-step-6): open the link with url_launcher (or download it) once that package is approved.
-Future<void> openReportPdf(BuildContext context, StoredReport report) async {
-  final messenger = ScaffoldMessenger.of(context);
-  void say(String message) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
-  if (!report.pdfAvailable) return say(ParentReportsStrings.pdfComingSoon);
-  final result = await context.read<StoredReportCubit>().pdfLink();
-  final link = result.link;
-  if (link == null) {
-    final failure = result.failure;
-    return say(
-      failure?.statusCode == 404 || failure == null
-          ? ParentReportsStrings.pdfComingSoon
-          : failure.message,
-    );
-  }
-  await Clipboard.setData(ClipboardData(text: link.url));
-  say(ParentReportsStrings.pdfLinkCopied);
 }
 
 class _DailyView extends StatelessWidget {

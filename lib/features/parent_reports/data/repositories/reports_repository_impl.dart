@@ -1,3 +1,4 @@
+import 'package:sahajpath_app/core/network/server_url.dart';
 import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/network/api_client.dart';
 import 'package:sahajpath_app/core/network/json_reader.dart';
@@ -77,7 +78,7 @@ class ReportsRepositoryImpl implements ReportsRepository {
       'pdf link',
     );
     return ReportPdfLink(
-      url: Json.str(data, 'url'),
+      url: _onApiServer(Json.str(data, 'url')),
       expiresAt: Json.date(data, 'expiresAt')?.toLocal(),
     );
   }
@@ -250,4 +251,10 @@ class ReportsRepositoryImpl implements ReportsRepository {
     if (parsed == null) throw Failure.unknown('Malformed response ($key).');
     return DateTime(parsed.year, parsed.month, parsed.day);
   }
+}
+
+/// A local-storage PDF link on a loopback address opens through the app's own server.
+String _onApiServer(String url) {
+  final uri = Uri.tryParse(url);
+  return uri == null ? url : onApiServer(uri).toString();
 }

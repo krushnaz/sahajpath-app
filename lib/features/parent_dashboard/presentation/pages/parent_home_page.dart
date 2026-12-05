@@ -140,6 +140,20 @@ class _HomeBody extends StatelessWidget {
                                 .selectChild,
                           ),
                           Gap.md,
+                          // Homework (Full Step 3): always reachable for the selected child, also
+                          // on days with no study summary yet. Not shown in widget tests without DI.
+                          if (sl.isRegistered<AssignmentRepository>()) ...[
+                            _HomeworkEntry(
+                              child: selected,
+                              onTap: () => context.push(
+                                Routes.parentHomework(
+                                  selected.id,
+                                  name: selected.name,
+                                ),
+                              ),
+                            ),
+                            Gap.md,
+                          ],
                           if (summary != null) ...[
                             _TodayCard(
                               child: selected,
@@ -151,19 +165,6 @@ class _HomeBody extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            // Homework (Full Step 3). Not shown in widget tests without DI.
-                            if (sl.isRegistered<AssignmentRepository>()) ...[
-                              Gap.md,
-                              _HomeworkEntry(
-                                child: selected,
-                                onTap: () => context.push(
-                                  Routes.parentHomework(
-                                    selected.id,
-                                    name: selected.name,
-                                  ),
-                                ),
-                              ),
-                            ],
                             if (summary.alert case final alert?) ...[
                               Gap.md,
                               Callout(

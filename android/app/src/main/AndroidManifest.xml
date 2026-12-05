@@ -2,6 +2,8 @@
     <!-- Talks to the Sahajpath backend API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- "Ask a doubt" live tutor: the child talks to the tutor (only while the doubt sheet is open). -->
+    <!-- Saving report PDFs to Downloads on Android 9 and older (10+ uses MediaStore). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <!-- Android 11 and older: route the live tutor's voice to a Bluetooth headset (SCO link). -->

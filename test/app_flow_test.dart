@@ -397,39 +397,23 @@ void main() {
     expect(find.text('Skip'), findsOneWidget);
   });
 
-  testWidgets(
-    'child app opens the parent dashboard after the grown-ups check',
-    (tester) async {
-      await bootMock(tester);
-      await signInAsParent(tester);
-      await openChildWithPin(tester, 'Aarav');
+  testWidgets('child app opens the parent dashboard after a confirmation', (
+    tester,
+  ) async {
+    await bootMock(tester);
+    await signInAsParent(tester);
+    await openChildWithPin(tester, 'Aarav');
 
-      await tester.tap(find.byTooltip('Parent dashboard'));
-      await settle(tester);
-      expect(find.text('Grown-ups only'), findsOneWidget);
-
-      // A wrong answer keeps the child out.
-      await tester.tap(find.text('1').last);
-      await tester.tap(find.text('1').last);
-      await settle(tester);
-      expect(find.text('Not quite — try this one.'), findsOneWidget);
-
-      // Solve the (random) question shown.
-      final question = tester.widget<Text>(find.textContaining(' × ')).data!;
-      final numbers = RegExp(r'(\d+) × (\d+)').firstMatch(question)!;
-      final answer =
-          int.parse(numbers.group(1)!) * int.parse(numbers.group(2)!);
-      for (final digit in answer.toString().split('')) {
-        await tester.tap(find.text(digit).last);
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      await settle(tester, 20);
-      expect(find.textContaining('Namaste'), findsOneWidget);
-    },
-  );
+    await tester.tap(find.byTooltip('Parent dashboard'));
+    await settle(tester);
+    expect(find.text('Switch to the parent account?'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await settle(tester, 20);
+    expect(find.textContaining('Namaste'), findsOneWidget);
+  });
 
   testWidgets(
-    'child "Edit profile" goes through the grown-ups check to the parent edit form',
+    'child "Edit profile" asks for confirmation, then opens the parent edit form',
     (tester) async {
       await bootMock(tester);
       await signInAsParent(tester);
@@ -443,22 +427,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('my-profile-edit')));
       await settle(tester);
 
-      // PATCH /students/:id is parent-only: the child must pass the gate first.
-      expect(find.text('Grown-ups only'), findsOneWidget);
+      // PATCH /students/:id is parent-only: the parent confirms first.
+      expect(find.text('Switch to the parent account?'), findsOneWidget);
       expect(
         find.text(
-          'Profile changes are made by a parent. Ask a grown-up to answer this.',
+          'Profile changes are made by a parent. Continue only if you are the parent.',
         ),
         findsOneWidget,
       );
-      final question = tester.widget<Text>(find.textContaining(' × ')).data!;
-      final numbers = RegExp(r'(\d+) × (\d+)').firstMatch(question)!;
-      final answer =
-          int.parse(numbers.group(1)!) * int.parse(numbers.group(2)!);
-      for (final digit in answer.toString().split('')) {
-        await tester.tap(find.text(digit).last);
-        await tester.pump(const Duration(milliseconds: 50));
-      }
+      await tester.tap(find.text('Continue'));
       await settle(tester, 20);
 
       // Now on the parent session, in the edit form for Aarav.

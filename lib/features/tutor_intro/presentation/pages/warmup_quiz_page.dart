@@ -132,6 +132,12 @@ class _TopBar extends StatelessWidget {
             label,
             style: AppText.labelSmall.copyWith(color: AppColors.textMuted),
           ),
+          Gap.sm,
+          LinkButton(
+            label: TutorIntroStrings.skip,
+            style: AppText.labelSmall,
+            onPressed: () => context.go(Routes.home),
+          ),
         ],
       ),
     );

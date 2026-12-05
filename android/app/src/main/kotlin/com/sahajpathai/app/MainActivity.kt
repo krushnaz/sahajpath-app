@@ -146,6 +146,28 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Report PDFs: saved into the phone's public Downloads folder (MediaStore on Android 10+).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sahajpath/downloads")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "savePdf" -> {
+                        val name = call.argument<String>("name")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (name.isNullOrBlank() || bytes == null) {
+                            result.error("BAD_ARGS", "name and bytes are required", null)
+                        } else {
+                            Thread {
+                                val saved = try { savePdfToDownloads(name, bytes) } catch (e: Exception) { null }
+                                Handler(Looper.getMainLooper()).post {
+                                    if (saved != null) result.success(saved)
+                                    else result.error("SAVE_FAILED", "Could not save the file", null)
+                                }
+                            }.start()
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     /**
@@ -177,6 +199,41 @@ class MainActivity : FlutterActivity() {
         } catch (e: SecurityException) {
             false
         }
+    }
+
+    /**
+     * Writes a PDF into Downloads. Android 10+: MediaStore (no storage permission). Older: the
+     * public Downloads folder (WRITE_EXTERNAL_STORAGE, asked by the app first). A file with the
+     * same name gets a "(n)" suffix from Android. Returns "Downloads/<name>".
+     */
+    private fun savePdfToDownloads(name: String, bytes: ByteArray): String {
+        val safe = name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").take(120)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = contentResolver
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safe)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS)
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw java.io.IOException("insert failed")
+            try {
+                resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw java.io.IOException("no stream")
+                values.clear()
+                values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+        } else {
+            ("DEPRECATION")
+            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            dir.mkdirs()
+            java.io.File(dir, safe).writeBytes(bytes)
+        }
+        return "Downloads/$safe"
     }
 
     private val audio: AudioManager

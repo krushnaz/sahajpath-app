@@ -14,6 +14,7 @@ abstract final class TutorIntroStrings {
   static const surpriseMe = 'Surprise me';
   static const type = 'Type';
   static const skip = 'Skip';
+  static const skipForNow = 'Skip for now';
   static const micHint = 'Tap the mic and talk — in English or हिन्दी';
   static const micTooltip = 'Talk to your tutor';
   static const typeHint = 'Type your answer…';

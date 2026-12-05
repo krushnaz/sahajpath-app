@@ -83,32 +83,38 @@ class NumberPad extends StatelessWidget {
       ),
     );
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        row([key('1'), key('2'), key('3')]),
-        row([key('4'), key('5'), key('6')]),
-        row([key('7'), key('8'), key('9')]),
-        row([
-          const SizedBox(),
-          key('0'),
-          _PadKey(
-            onTap: enabled ? onBackspace : null,
-            semanticLabel: 'Delete',
-            background: Colors.transparent,
-            child: const Icon(
-              Icons.backspace_outlined,
-              color: AppColors.inkSoft,
-              size: 22,
+    // Own layer: a key press repaints the pad only, not the illustrated page behind it.
+    return RepaintBoundary(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          row([key('1'), key('2'), key('3')]),
+          row([key('4'), key('5'), key('6')]),
+          row([key('7'), key('8'), key('9')]),
+          row([
+            const SizedBox(),
+            key('0'),
+            _PadKey(
+              onTap: enabled ? onBackspace : null,
+              semanticLabel: 'Delete',
+              background: Colors.transparent,
+              child: const Icon(
+                Icons.backspace_outlined,
+                color: AppColors.inkSoft,
+                size: 22,
+              ),
             ),
-          ),
-        ]),
-      ],
+          ]),
+        ],
+      ),
     );
   }
 }
 
-class _PadKey extends StatelessWidget {
+/// A key fires on touch-down (not on lift) and each finger is handled on its own, so fast
+/// typing with overlapping touches never drops or delays a digit. No ink splash: a plain
+/// pressed colour is cheaper on low-end phones.
+class _PadKey extends StatefulWidget {
   const _PadKey({
     required this.onTap,
     required this.child,
@@ -122,18 +128,48 @@ class _PadKey extends StatelessWidget {
   final Color background;
 
   @override
+  State<_PadKey> createState() => _PadKeyState();
+}
+
+class _PadKeyState extends State<_PadKey> {
+  var _pressed = false;
+
+  void _down(PointerDownEvent _) {
+    final onTap = widget.onTap;
+    if (onTap == null) return;
+    setState(() => _pressed = true);
+    onTap();
+  }
+
+  void _up(PointerEvent _) {
+    if (_pressed) setState(() => _pressed = false);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final pressedColor = Color.alphaBlend(
+      AppColors.primary.withValues(alpha: 0.14),
+      widget.background == Colors.transparent
+          ? AppColors.surfaceMuted
+          : widget.background,
+    );
     return Semantics(
       button: true,
-      label: semanticLabel,
+      enabled: widget.onTap != null,
+      label: widget.semanticLabel,
       excludeSemantics: true,
-      child: Material(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: onTap,
-          child: SizedBox(height: 54, child: Center(child: child)),
+      onTap: widget.onTap,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _down,
+        onPointerUp: _up,
+        onPointerCancel: _up,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _pressed ? pressedColor : widget.background,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: SizedBox(height: 54, child: Center(child: widget.child)),
         ),
       ),
     );

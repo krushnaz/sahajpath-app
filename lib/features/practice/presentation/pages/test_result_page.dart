@@ -1,9 +1,6 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:sahajpath_app/core/constants/app_assets.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
@@ -15,7 +12,9 @@ import 'package:sahajpath_app/features/practice/presentation/practice_strings.da
 import 'package:sahajpath_app/features/progress/presentation/widgets/mastery_widgets.dart';
 import 'package:sahajpath_app/features/student_profile/presentation/bloc/active_student_cubit.dart';
 
-/// Marks, time and the concepts to work on after a test.
+/// Marks, time and the concepts to work on after a test. Minimal layout: a score ring, one row
+/// of numbers, the topics to work on, and the next step. "Discuss mistakes with tutor" shows
+/// only when there are mistakes.
 class TestResultPage extends StatelessWidget {
   const TestResultPage({super.key});
 
@@ -33,6 +32,15 @@ class TestResultPage extends StatelessWidget {
   }
 }
 
+/// Any lost mark: a "work on" item, fewer correct than asked, or below 100%.
+@visibleForTesting
+bool hasMistakes(TestResult r) =>
+    r.workOn.isNotEmpty ||
+    (r.correctCount != null &&
+        r.questionCount != null &&
+        r.correctCount! < r.questionCount!) ||
+    r.percent < 100;
+
 class _ResultView extends StatelessWidget {
   const _ResultView({required this.result});
 
@@ -47,6 +55,13 @@ class _ResultView extends StatelessWidget {
     final minutes = result.timeTaken.inMinutes;
     final seconds = result.timeTaken.inSeconds.remainder(60);
     final time = '$minutes:${seconds.toString().padLeft(2, '0')}';
+    final good = result.percent >= 60;
+    final mistakes = hasMistakes(result);
+    final markedBy = result.aiMarked
+        ? PracticeStrings.checkedByAiTutor
+        : result.autoChecked || result.correctCount != null
+        ? PracticeStrings.markedAutomatically
+        : PracticeStrings.checkedByTutor;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -56,7 +71,7 @@ class _ResultView extends StatelessWidget {
             AppSpacing.page,
             AppSpacing.xs,
             AppSpacing.page,
-            AppSpacing.sm,
+            0,
           ),
           child: Row(
             children: [
@@ -68,15 +83,11 @@ class _ResultView extends StatelessWidget {
               ),
               Gap.sm,
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(PracticeStrings.resultTitle, style: AppText.title),
-                    Text(
-                      PracticeStrings.finishedIn(result.title, time),
-                      style: AppText.caption,
-                    ),
-                  ],
+                child: Text(
+                  result.title,
+                  style: AppText.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -86,155 +97,90 @@ class _ResultView extends StatelessWidget {
           child: ListView(
             padding: AppSpacing.pagePadding,
             children: [
-              _Banner(
-                label: result.aiMarked
-                    ? PracticeStrings.checkedByAiTutor
-                    : result.autoChecked || result.correctCount != null
-                    ? PracticeStrings.markedAutomatically
-                    : PracticeStrings.checkedByTutor,
+              Gap.sm,
+              Center(
+                child: _ScoreRing(percent: result.percent, good: good),
               ),
               Gap.md,
-              Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '${result.percent}%',
-                      style: AppText.headline.copyWith(
-                        color: result.percent >= 60
-                            ? AppColors.success
-                            : AppColors.warningText,
-                        fontSize: 26,
-                      ),
-                    ),
-                    TextSpan(
-                      text: result.percent >= 60
-                          ? PracticeStrings.shabash(name)
-                          : PracticeStrings.keepGoing,
-                      style: AppText.headline.copyWith(fontSize: 26),
-                    ),
-                  ],
-                ),
+              Text(
+                good
+                    ? PracticeStrings.resultGood(name)
+                    : PracticeStrings.resultKeepGoing,
+                textAlign: TextAlign.center,
+                style: AppText.titleLarge,
               ),
-              if (result.autoChecked || result.aiMarked) ...[
-                Gap.sm,
-                Callout(
-                  color: AppColors.primaryTint,
-                  padding: const EdgeInsets.all(12),
+              Gap.xxs,
+              Text(
+                markedBy,
+                textAlign: TextAlign.center,
+                style: AppText.caption,
+              ),
+              Gap.lg,
+              AppCard(
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+                child: IntrinsicHeight(
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
-                        Icons.info_outline_rounded,
-                        size: 20,
-                        color: AppColors.primary,
-                      ),
-                      Gap.xs,
-                      Expanded(
-                        child: Text(
-                          [
-                            if (result.aiMarked) PracticeStrings.aiMarkedNote,
-                            if (result.autoChecked)
-                              PracticeStrings.autoCheckedNote,
-                          ].join(' '),
-                          style: AppText.caption.copyWith(fontSize: 13),
+                      if (result.correctCount != null &&
+                          result.questionCount != null)
+                        _Stat(
+                          value:
+                              '${result.correctCount}/${result.questionCount}',
+                          label: PracticeStrings.correctLabel,
+                        )
+                      else
+                        _Stat(
+                          value:
+                              '${PracticeStrings.score(result.mcqScore)}/${PracticeStrings.score(result.mcqTotal)}',
+                          label: PracticeStrings.mcq,
                         ),
-                      ),
+                      if (result.writtenTotal > 0) ...[
+                        const VerticalDivider(width: 1),
+                        _Stat(
+                          value:
+                              '${PracticeStrings.score(result.writtenScore)}/${PracticeStrings.score(result.writtenTotal)}',
+                          label: PracticeStrings.writtenLabel,
+                        ),
+                      ],
+                      const VerticalDivider(width: 1),
+                      _Stat(value: time, label: PracticeStrings.time),
                     ],
                   ),
                 ),
-              ],
-              Gap.md,
-              Row(
-                children: [
-                  if (result.correctCount != null &&
-                      result.questionCount != null) ...[
-                    Expanded(
-                      child: _ScoreTile(
-                        icon: Icons.task_alt_rounded,
-                        color: AppColors.success,
-                        value:
-                            '${result.correctCount} / ${result.questionCount}',
-                        label: PracticeStrings.correctLabel,
-                      ),
-                    ),
-                    Gap.xs,
-                  ],
-                  Expanded(
-                    child: _ScoreTile(
-                      icon: Icons.check_circle_rounded,
-                      color: AppColors.success,
-                      value:
-                          '${PracticeStrings.score(result.mcqScore)} / ${PracticeStrings.score(result.mcqTotal)}',
-                      label: PracticeStrings.mcq,
-                    ),
-                  ),
-                  if (result.writtenTotal > 0) ...[
-                    Gap.xs,
-                    Expanded(
-                      child: _ScoreTile(
-                        icon: Icons.edit_rounded,
-                        color: AppColors.primary,
-                        value:
-                            '${PracticeStrings.score(result.writtenScore)} / ${PracticeStrings.score(result.writtenTotal)}',
-                        label: PracticeStrings.writtenLabel,
-                      ),
-                    ),
-                  ],
-                  Gap.xs,
-                  Expanded(
-                    child: _ScoreTile(
-                      icon: Icons.timer_rounded,
-                      color: AppColors.warning,
-                      value: time,
-                      label: PracticeStrings.time,
-                    ),
-                  ),
-                ],
               ),
+              if (result.autoChecked || result.aiMarked) ...[
+                Gap.xs,
+                Text(
+                  [
+                    if (result.aiMarked) PracticeStrings.aiMarkedNote,
+                    if (result.autoChecked) PracticeStrings.autoCheckedNote,
+                  ].join(' '),
+                  style: AppText.caption,
+                ),
+              ],
               if (result.workOn.isNotEmpty) ...[
                 Gap.lg,
-                SectionHeader(
-                  title: PracticeStrings.thingsToWorkOn(result.workOn.length),
+                Text(
+                  PracticeStrings.thingsToWorkOn(result.workOn.length),
+                  style: AppText.label,
                 ),
-                Gap.sm,
-                for (final item in result.workOn) ...[
-                  AppCard(
+                Gap.xs,
+                for (final item in result.workOn)
+                  _WorkOnRow(
+                    item: item,
                     onTap: () => context.push(
                       Routes.answerReview(result.testId, item.questionId),
                     ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 30,
-                          child: Text(
-                            'Q${item.questionNumber}',
-                            style: AppText.labelSmall.copyWith(
-                              color: AppColors.textSubtle,
-                            ),
-                          ),
-                        ),
-                        Gap.xs,
-                        Expanded(
-                          child: Text(
-                            item.concept,
-                            style: AppText.labelSmall.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        MasteryBadge(item.level),
-                      ],
-                    ),
                   ),
-                  Gap.xs,
-                ],
               ],
-              Gap.md,
+              if (!mistakes) ...[
+                Gap.lg,
+                Text(
+                  PracticeStrings.noMistakes,
+                  textAlign: TextAlign.center,
+                  style: AppText.body.copyWith(color: AppColors.success),
+                ),
+              ],
             ],
           ),
         ),
@@ -248,17 +194,24 @@ class _ResultView extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              PrimaryButton(
-                label: PracticeStrings.discuss,
-                trailingArrow: false,
-                leading: const Icon(Icons.chat_rounded, size: 20),
-                onPressed: () => discussWithTutor(
-                  context,
-                  setId: result.testId,
-                  attemptId: result.attemptId,
-                  isPractice: result.isPractice,
+              if (mistakes)
+                PrimaryButton(
+                  label: PracticeStrings.discuss,
+                  trailingArrow: false,
+                  leading: const Icon(Icons.chat_rounded, size: 20),
+                  onPressed: () => discussWithTutor(
+                    context,
+                    setId: result.testId,
+                    attemptId: result.attemptId,
+                    isPractice: result.isPractice,
+                  ),
+                )
+              else
+                PrimaryButton(
+                  label: PracticeStrings.resultDone,
+                  trailingArrow: false,
+                  onPressed: () => _close(context),
                 ),
-              ),
               if (result.firstQuestionId.isNotEmpty)
                 LinkButton(
                   label: PracticeStrings.reviewAll,
@@ -275,33 +228,35 @@ class _ResultView extends StatelessWidget {
   }
 }
 
-class _Banner extends StatelessWidget {
-  const _Banner({required this.label});
+class _ScoreRing extends StatelessWidget {
+  const _ScoreRing({required this.percent, required this.good});
 
-  final String label;
+  final int percent;
+  final bool good;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
+    final color = good ? AppColors.success : AppColors.warning;
+    return Semantics(
+      label: '$percent percent',
+      excludeSemantics: true,
       child: SizedBox(
-        height: 150,
+        width: 132,
+        height: 132,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              AppAssets.trophy,
-              fit: BoxFit.cover,
-              alignment: const Alignment(0.6, 0.2),
-              excludeFromSemantics: true,
+            CircularProgressIndicator(
+              value: (percent / 100).clamp(0, 1).toDouble(),
+              strokeWidth: 10,
+              strokeCap: StrokeCap.round,
+              color: color,
+              backgroundColor: AppColors.surfaceMuted,
             ),
-            Positioned(
-              left: 12,
-              top: 22,
-              child: FloatingTag(
-                label: label,
-                angle: 3 * math.pi / 180,
-                leading: const TagCheck(),
+            Center(
+              child: Text(
+                '$percent%',
+                style: AppText.headline.copyWith(fontSize: 32),
               ),
             ),
           ],
@@ -311,31 +266,56 @@ class _Banner extends StatelessWidget {
   }
 }
 
-class _ScoreTile extends StatelessWidget {
-  const _ScoreTile({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
+class _Stat extends StatelessWidget {
+  const _Stat({required this.value, required this.label});
 
-  final IconData icon;
-  final Color color;
   final String value;
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpacing.sm),
+    return Expanded(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: color),
-          Gap.xs,
           Text(value, style: AppText.label.copyWith(fontSize: 17)),
           Text(label, style: AppText.caption),
         ],
+      ),
+    );
+  }
+}
+
+class _WorkOnRow extends StatelessWidget {
+  const _WorkOnRow({required this.item, required this.onTap});
+
+  final WorkOnItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 34,
+              child: Text(
+                'Q${item.questionNumber}',
+                style: AppText.labelSmall.copyWith(color: AppColors.textSubtle),
+              ),
+            ),
+            Expanded(child: Text(item.concept, style: AppText.body)),
+            MasteryBadge(item.level),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textSubtle,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -156,6 +156,20 @@ class LiveTutorCubit extends Cubit<LiveTutorState> {
 
   static const micDeniedCode = 'MIC_DENIED';
 
+  /// What the child sees for an error the tutor page reported (codes from live-tutor.html).
+  /// Only MIC_DENIED is a permission problem (the sheet then shows how to allow it).
+  static String pageErrorMessage(String code) => switch (code) {
+    micDeniedCode =>
+      'Please allow the microphone to talk to your tutor, or type your doubt.',
+    'MIC_BUSY' => 'Another app is using the microphone. Close it (or end the call) and try again, or type your doubt.',
+    'MIC_NOT_FOUND' =>
+      'No microphone was found on this phone. You can type your doubt instead.',
+    'MIC_INSECURE' => 'The voice tutor needs a secure (https) connection to the server. You can type your doubt instead.',
+    'MIC_FAILED' =>
+      "The microphone couldn't start. Please try again, or type your doubt.",
+    _ => "Your tutor couldn't connect. Please try again, or type your doubt.",
+  };
+
   /// Lesson doubt, practice hints or attempt review.
   final LiveTutorTarget target;
   final LiveTutorRepository _repo;
@@ -310,14 +324,11 @@ class LiveTutorCubit extends Cubit<LiveTutorState> {
         if (_firstAudioMs == null && ms is num) _firstAudioMs = ms.toInt();
       case 'error':
         final code = msg['code'] as String? ?? 'CONNECT_FAILED';
-        _fail(
-          Failure(
-            code: code,
-            message: code == micDeniedCode
-                ? 'Please allow the microphone to talk to your tutor, or type your doubt.'
-                : "Your tutor couldn't connect. Please try again, or type your doubt.",
-          ),
-        );
+        final detail = msg['detail'];
+        if (detail is String && detail.isNotEmpty) {
+          debugPrint('Live tutor page error $code: $detail');
+        }
+        _fail(Failure(code: code, message: pageErrorMessage(code)));
         unawaited(_finish('error'));
       case 'ended':
         final usage = msg['usage'];

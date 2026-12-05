@@ -22,6 +22,8 @@ class LessonPlayer extends StatelessWidget {
     required this.onFullscreen,
     required this.onBack,
     this.surface,
+    this.muted = false,
+    this.onToggleMute,
   });
 
   final Lesson lesson;
@@ -34,6 +36,10 @@ class LessonPlayer extends StatelessWidget {
 
   /// Real video surface; null shows the poster (simulated playback).
   final Widget? surface;
+
+  /// Sound off (the video keeps playing). [onToggleMute] null: no real video, button disabled.
+  final bool muted;
+  final VoidCallback? onToggleMute;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +91,8 @@ class LessonPlayer extends StatelessWidget {
                       duration: lesson.duration,
                       onTogglePlay: onTogglePlay,
                       onFullscreen: onFullscreen,
+                      muted: muted,
+                      onToggleMute: onToggleMute,
                     ),
                   ),
                   Positioned(
@@ -121,6 +129,8 @@ class FullscreenLessonPlayer extends StatelessWidget {
     required this.onExit,
     required this.onAsk,
     this.surface,
+    this.muted = false,
+    this.onToggleMute,
   });
 
   final Lesson lesson;
@@ -134,6 +144,9 @@ class FullscreenLessonPlayer extends StatelessWidget {
 
   /// Real video surface; null shows the poster (simulated playback).
   final Widget? surface;
+
+  final bool muted;
+  final VoidCallback? onToggleMute;
 
   @override
   Widget build(BuildContext context) {
@@ -203,6 +216,8 @@ class FullscreenLessonPlayer extends StatelessWidget {
               onTogglePlay: onTogglePlay,
               onFullscreen: onExit,
               fullscreen: true,
+              muted: muted,
+              onToggleMute: onToggleMute,
             ),
           ),
           Positioned(
@@ -377,6 +392,8 @@ class PlayerControls extends StatelessWidget {
     required this.onTogglePlay,
     required this.onFullscreen,
     this.fullscreen = false,
+    this.muted = false,
+    this.onToggleMute,
   });
 
   final bool playing;
@@ -385,6 +402,8 @@ class PlayerControls extends StatelessWidget {
   final VoidCallback onTogglePlay;
   final VoidCallback onFullscreen;
   final bool fullscreen;
+  final bool muted;
+  final VoidCallback? onToggleMute;
 
   @override
   Widget build(BuildContext context) {
@@ -409,10 +428,12 @@ class PlayerControls extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          const _ControlButton(
-            tooltip: LessonStrings.mute,
-            onPressed: null,
-            child: Icon(Icons.volume_up_outlined),
+          _ControlButton(
+            tooltip: muted ? LessonStrings.unmute : LessonStrings.mute,
+            onPressed: onToggleMute,
+            child: Icon(
+              muted ? Icons.volume_off_outlined : Icons.volume_up_outlined,
+            ),
           ),
           const SizedBox(width: 8),
           _ControlButton(

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:sahajpath_app/core/constants/app_assets.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
@@ -56,6 +57,14 @@ abstract final class LiveTutorStrings {
   static const reportFailed = 'Could not send. Please try again.';
   static const typeMyDoubt = 'Type my doubt';
   static const cantTalk = 'Your tutor can’t talk right now';
+  static const micStepsTitle = 'Turn on the microphone';
+  static const micSteps = [
+    'Tap Open Settings below.',
+    'Tap Permissions.',
+    'Tap Microphone and choose Allow (or Allow only while using the app).',
+    'Come back to SahajPath and tap Ask tutor again.',
+  ];
+  static const openSettings = 'Open Settings';
   static String usingPages(List<int> pages) =>
       'Using your textbook · page${pages.length == 1 ? '' : 's'} ${pages.join(', ')}';
 
@@ -222,6 +231,8 @@ class _LiveTutorSheetState extends State<LiveTutorSheet> {
           body: state.phase == LivePhase.failed
               ? _FailedView(
                   message: state.failure?.message ?? '',
+                  micDenied:
+                      state.failure?.code == LiveTutorCubit.micDeniedCode,
                   onType: () => widget.onTypeInstead(null),
                 )
               : chat
@@ -1157,10 +1168,17 @@ class _ChatConnecting extends StatelessWidget {
 }
 
 class _FailedView extends StatelessWidget {
-  const _FailedView({required this.message, required this.onType});
+  const _FailedView({
+    required this.message,
+    required this.onType,
+    this.micDenied = false,
+  });
 
   final String message;
   final VoidCallback onType;
+
+  /// The microphone permission is off: show how to turn it on, with a button to Settings.
+  final bool micDenied;
 
   @override
   Widget build(BuildContext context) {
@@ -1195,8 +1213,35 @@ class _FailedView extends StatelessWidget {
           textAlign: TextAlign.center,
           style: AppText.body.copyWith(color: AppColors.textMuted),
         ),
+        if (micDenied) ...[
+          Gap.md,
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(LiveTutorStrings.micStepsTitle, style: AppText.label),
+                Gap.xs,
+                for (final (i, step) in LiveTutorStrings.micSteps.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('${i + 1}. $step', style: AppText.bodySmall),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const Spacer(),
+        if (micDenied) ...[
+          PrimaryButton(
+            label: LiveTutorStrings.openSettings,
+            trailingArrow: false,
+            leading: const Icon(Icons.settings_outlined, size: 20),
+            onPressed: openAppSettings,
+          ),
+          Gap.xs,
+        ],
         PrimaryButton(
+          color: micDenied ? AppColors.inkSoft : AppColors.primary,
           label: LiveTutorStrings.typeMyDoubt,
           trailingArrow: false,
           leading: const Icon(Icons.keyboard_alt_outlined, size: 20),

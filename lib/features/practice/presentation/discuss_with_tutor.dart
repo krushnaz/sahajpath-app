@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sahajpath_app/core/di/injection.dart';
-import 'package:sahajpath_app/core/errors/failure.dart';
 import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/features/ai_tutor/domain/live_tutor.dart';
 import 'package:sahajpath_app/features/ai_tutor/presentation/ask_tutor_button.dart';
@@ -27,7 +26,8 @@ Future<void> discussWithTutor(
   TutorPlan? plan;
   try {
     plan = await sl<TutorPlanRepository>().current();
-  } on Failure {
+  } on Object {
+    // Any failure (network, unexpected data): the typed tutor chat still opens.
     plan = null;
   }
   if (!context.mounted) return;

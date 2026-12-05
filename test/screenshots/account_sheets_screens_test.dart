@@ -39,7 +39,7 @@ void main() {
     ),
   );
   testWidgets(
-    'grown-ups check sheet',
+    'switch-to-parent confirmation sheet',
     (t) => shoot(
       t,
       'account_parent_gate_sheet',

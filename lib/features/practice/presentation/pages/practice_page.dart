@@ -5,6 +5,7 @@ import 'package:sahajpath_app/core/routing/routes.dart';
 import 'package:sahajpath_app/core/state/load_state.dart';
 import 'package:sahajpath_app/core/theme/app_theme.dart';
 import 'package:sahajpath_app/core/widgets/widgets.dart';
+import 'package:sahajpath_app/features/assignments/presentation/widgets/homework_link_card.dart';
 import 'package:sahajpath_app/features/practice/domain/entities/practice_entities.dart';
 import 'package:sahajpath_app/features/practice/presentation/bloc/practice_cubits.dart';
 import 'package:sahajpath_app/features/practice/presentation/practice_strings.dart';
@@ -85,6 +86,8 @@ class _PracticeViewState extends State<_PracticeView> {
         ),
         Gap.sm,
         _CountPills(data: data),
+        Gap.lg,
+        const HomeworkLinkCard(),
         Gap.lg,
         if (due.isNotEmpty) ...[
           SectionHeader(
@@ -589,6 +592,8 @@ class _CaughtUpView extends StatelessWidget {
       children: [
         Gap.xs,
         _CountPills(data: data, caughtUp: true),
+        Gap.md,
+        const HomeworkLinkCard(),
         Gap.md,
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadius.xl),

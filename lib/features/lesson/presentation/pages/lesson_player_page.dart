@@ -37,6 +37,18 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
   /// paused first frame is usually black).
   bool _hasPlayed = false;
 
+  /// Sound off (kept when the video is recreated, e.g. after "next lesson").
+  bool _muted = false;
+
+  void _toggleMute() {
+    setState(() => _muted = !_muted);
+    _video?.setVolume(_muted ? 0 : 1);
+  }
+
+  /// Mute is offered only for a real, playable video.
+  VoidCallback? get _muteAction =>
+      _video != null && !_videoFailed ? _toggleMute : null;
+
   @override
   void dispose() {
     _video?.removeListener(_onVideoChanged);
@@ -64,6 +76,7 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
         ..initialize().then(
           (_) {
             if (!mounted || _video != controller) return;
+            controller.setVolume(_muted ? 0 : 1);
             setState(() {});
             _syncVideo(context.read<LessonCubit>().state);
           },
@@ -269,7 +282,19 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
             ),
           );
         }
+        // Phone turned sideways outside full screen: the portrait layout cannot fit (the video
+        // would be taller than the screen), so show full screen at once and make it official.
+        final rotated =
+            MediaQuery.orientationOf(context) == Orientation.landscape &&
+            !state.fullscreen &&
+            state.panel == LessonPanel.none;
+        if (rotated) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && !cubit.state.fullscreen) cubit.setFullscreen(true);
+          });
+        }
         final blocking =
+            rotated ||
             state.panel != LessonPanel.none ||
             state.breakStatus != BreakStatus.none ||
             state.fullscreen;
@@ -281,7 +306,7 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             // The video sits under the status bar: white icons there, normal nav bar below.
             value: AppTheme.systemBarsOnDark,
-            child: state.fullscreen
+            child: state.fullscreen || rotated
                 ? _fullscreen(state, cubit)
                 : _portrait(context, state, cubit),
           ),
@@ -305,6 +330,8 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
         onExit: () => cubit.setFullscreen(false),
         onAsk: cubit.openAsk,
         surface: _surface(state),
+        muted: _muted,
+        onToggleMute: _muteAction,
       ),
     );
   }
@@ -350,6 +377,8 @@ class _LessonPlayerPageState extends State<LessonPlayerPage> {
                 onFullscreen: () => cubit.setFullscreen(true),
                 onBack: _leave,
                 surface: _surface(state),
+                muted: _muted,
+                onToggleMute: _muteAction,
               ),
               Expanded(
                 child: LessonDetails(

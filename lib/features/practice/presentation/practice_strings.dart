@@ -158,6 +158,11 @@ abstract final class PracticeStrings {
   static String thingsToWorkOn(int n) =>
       n == 1 ? '1 thing to work on' : '$n things to work on';
   static const discuss = 'Discuss mistakes with tutor';
+  static String resultGood(String name) =>
+      name.isEmpty ? 'Shabash!' : 'Shabash, $name!';
+  static const resultKeepGoing = 'Keep practising!';
+  static const noMistakes = 'No mistakes — well done!';
+  static const resultDone = 'Done';
   static const reviewAll = 'Review all answers';
 
   // Answer review.
